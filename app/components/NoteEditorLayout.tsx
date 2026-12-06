@@ -1,4 +1,4 @@
-import { ArrowLeft, Loader2, RotateCcw, Save } from "lucide-react";
+import { ArrowLeft, FileUp, Loader2, RotateCcw, Save } from "lucide-react";
 import { MdEditor } from "md-editor-rt";
 import "md-editor-rt/lib/style.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -53,7 +53,8 @@ export function NoteEditorLayout({
     const { maxWidthClass } = useContentWidth("wide");
     const submit = useSubmit();
     const navigation = useNavigation();
-    const { showSnackbar } = useUI();
+    const { showSnackbar, showModal } = useUI();
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const initialValues = useMemo<NoteDraftData>(() => ({
         title: initialTitle,
@@ -114,6 +115,41 @@ export function NoteEditorLayout({
         showSnackbar("Draft discarded");
     };
 
+    const applyImportedFile = async (file: File) => {
+        try {
+            const text = await file.text();
+            const baseName = file.name.replace(/\.(md|markdown|txt)$/i, "");
+            if (!noteTitle.trim() && baseName) {
+                setNoteTitle(baseName);
+            }
+            setContent(text);
+            showSnackbar(`Imported ${file.name}`);
+        } catch {
+            showSnackbar("Failed to read file");
+        }
+    };
+
+    const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+
+        if (content.trim().length > 0) {
+            showModal({
+                title: "Replace current content?",
+                description: `Importing "${file.name}" will replace the current note content in the editor.`,
+                confirmText: "Replace",
+                icon: <FileUp className="w-6 h-6" />,
+                onConfirm: () => {
+                    void applyImportedFile(file);
+                },
+            });
+            return;
+        }
+
+        await applyImportedFile(file);
+    };
+
     const handleSave = () => {
         const form = document.getElementById(formId) as HTMLFormElement;
         if (form) {
@@ -157,6 +193,13 @@ export function NoteEditorLayout({
                 }
                 endAction={
                     <div className="flex items-center gap-2 pe-2">
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept=".md,.markdown,.txt,text/markdown,text/plain"
+                            className="hidden"
+                            onChange={handleFileImport}
+                        />
                         {hasDraft && (
                             <Button
                                 type="button"
@@ -170,6 +213,16 @@ export function NoteEditorLayout({
                                 <span className="hidden sm:inline">Discard</span>
                             </Button>
                         )}
+                        <Button
+                            type="button"
+                            variant="tonal"
+                            size="md"
+                            onClick={() => fileInputRef.current?.click()}
+                            title="Import Markdown file"
+                            icon={<FileUp className="w-4 h-4" />}
+                        >
+                            <span className="hidden sm:inline">Import</span>
+                        </Button>
                         <Link to={backLink} className="hidden md:block" viewTransition tabIndex={-1}>
                             <Button variant="text">Cancel</Button>
                         </Link>

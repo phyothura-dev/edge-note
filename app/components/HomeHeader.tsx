@@ -1,4 +1,5 @@
-import { Globe, LayoutGrid, Lock, LogOut, Pen } from "lucide-react";
+import { FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen } from "lucide-react";
+import { useRef } from "react";
 import { Form, Link } from "react-router";
 import { cn } from "~/lib/utils";
 import { APP_CONFIG } from "~/config";
@@ -14,6 +15,8 @@ interface HomeHeaderProps {
     q: string;
     onSearchChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onSearchClear: () => void;
+    onImportFiles?: (files: FileList) => void;
+    isImporting?: boolean;
 }
 
 export function HomeHeader({
@@ -21,8 +24,20 @@ export function HomeHeader({
     totalNotes,
     q,
     onSearchChange,
-    onSearchClear
+    onSearchClear,
+    onImportFiles,
+    isImporting = false,
 }: HomeHeaderProps) {
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (files && files.length > 0 && onImportFiles) {
+            onImportFiles(files);
+        }
+        e.target.value = "";
+    };
+
     return (
         <div className={cn(
             "absolute inset-0 transition-all duration-300 ease-in-out",
@@ -46,6 +61,16 @@ export function HomeHeader({
                 }
                 endAction={
                     <div className="flex items-center gap-2">
+                        {onImportFiles && (
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept=".md,.markdown,.txt,text/markdown,text/plain"
+                                multiple
+                                className="hidden"
+                                onChange={handleFileChange}
+                            />
+                        )}
                         <div className="hidden md:flex items-center gap-3 mr-2">
                             <Link to="/new" viewTransition tabIndex={-1}>
                                 <Button
@@ -56,6 +81,19 @@ export function HomeHeader({
                                     New
                                 </Button>
                             </Link>
+                            {onImportFiles && (
+                                <Button
+                                    type="button"
+                                    variant="outlined"
+                                    disabled={isImporting}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="rounded-xl h-11 px-4 flex items-center gap-2 font-medium"
+                                    title="Import Markdown file(s)"
+                                    icon={isImporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileUp className="w-5 h-5" />}
+                                >
+                                    Import
+                                </Button>
+                            )}
                             <div className="w-64 lg:w-80">
                                 <SearchBar
                                     name="q"
@@ -66,6 +104,17 @@ export function HomeHeader({
                                 />
                             </div>
                         </div>
+                        {onImportFiles && (
+                            <Button
+                                type="button"
+                                variant="icon"
+                                disabled={isImporting}
+                                onClick={() => fileInputRef.current?.click()}
+                                className="md:hidden"
+                                title="Import Markdown file(s)"
+                                icon={isImporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileUp className="w-5 h-5" />}
+                            />
+                        )}
                         <ThemeToggle />
                         <Form action="/logout" method="post">
                             <Button variant="icon" icon={<LogOut className="w-5 h-5" />} title="Logout" />

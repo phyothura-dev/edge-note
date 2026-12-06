@@ -73,6 +73,38 @@ export async function action({ request, context }: Route.ActionArgs) {
     return { success: true, deletedCount: numberIds.length };
   }
 
+  if (intent === "import_notes") {
+    const rawNotes = formData.get("notes") as string | null;
+    if (!rawNotes) {
+      return { error: "No notes provided" };
+    }
+
+    try {
+      const parsed = JSON.parse(rawNotes) as Array<{ title?: string; content?: string }>;
+      if (!Array.isArray(parsed)) {
+        return { error: "Invalid import payload" };
+      }
+
+      const validNotes = parsed
+        .slice(0, 50)
+        .filter((n) => typeof n.content === "string" && n.content.trim().length > 0)
+        .map((n) => ({
+          title: (typeof n.title === "string" ? n.title.trim() : "") || "Untitled",
+          content: n.content!,
+          isPublic: false,
+        }));
+
+      if (validNotes.length === 0) {
+        return { error: "No non-empty Markdown files to import" };
+      }
+
+      await db.insert(notes).values(validNotes);
+      return { success: true, importedCount: validNotes.length };
+    } catch {
+      return { error: "Failed to import notes" };
+    }
+  }
+
   return { error: "Invalid intent" };
 }
 
@@ -125,14 +157,57 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   };
 
   const { showSnackbar, showModal } = useUI();
-  const actionData = useActionData<{ success?: boolean }>();
+  const actionData = useActionData<{ success?: boolean; deletedCount?: number; importedCount?: number; error?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const lastHandledFetcherData = useRef<unknown>(null);
 
   useEffect(() => {
-    if (actionData?.success) {
+    if (actionData?.success && actionData.deletedCount !== undefined) {
       showSnackbar("Notes deleted successfully");
     }
   }, [actionData, showSnackbar]);
+
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data || fetcher.data === lastHandledFetcherData.current) {
+      return;
+    }
+    lastHandledFetcherData.current = fetcher.data;
+    if (fetcher.data.error) {
+      showSnackbar(fetcher.data.error);
+    } else if (fetcher.data.success) {
+      if (fetcher.data.deletedCount !== undefined) {
+        showSnackbar("Notes deleted successfully");
+      } else if (fetcher.data.importedCount !== undefined) {
+        const count = fetcher.data.importedCount;
+        showSnackbar(`Imported ${count} note${count === 1 ? "" : "s"} successfully`);
+      }
+    }
+  }, [fetcher.state, fetcher.data, showSnackbar]);
+
+  const handleImportFiles = async (files: FileList) => {
+    try {
+      const fileArray = Array.from(files).slice(0, 50);
+      const parsedNotes = await Promise.all(
+        fileArray.map(async (file) => ({
+          title: file.name.replace(/\.(md|markdown|txt)$/i, ""),
+          content: await file.text(),
+        }))
+      );
+
+      const nonEmptyNotes = parsedNotes.filter((n) => n.content.trim().length > 0);
+      if (nonEmptyNotes.length === 0) {
+        showSnackbar("Selected file(s) are empty");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("intent", "import_notes");
+      formData.append("notes", JSON.stringify(nonEmptyNotes));
+      fetcher.submit(formData, { method: "post" });
+    } catch {
+      showSnackbar("Failed to read selected file(s)");
+    }
+  };
 
   useEffect(() => {
     if (searchParams.has("deleted")) {
@@ -171,6 +246,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           q={q}
           onSearchChange={(e) => setQ(e.target.value)}
           onSearchClear={() => setQ("")}
+          onImportFiles={handleImportFiles}
+          isImporting={fetcher.state !== "idle" && fetcher.formData?.get("intent") === "import_notes"}
         />
 
         <SelectionToolbar
