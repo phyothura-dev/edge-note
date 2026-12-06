@@ -103,6 +103,7 @@ export default function EditNote({ loaderData }: Route.ComponentProps) {
             title="Edit Note"
             backLink={`/${note.id}`}
             formId="edit-note-form"
+            draftKey={`edit-${note.id}`}
             isSubmitting={isSubmitting}
             initialTitle={note.title ?? undefined}
             initialSlug={note.slug || ""}

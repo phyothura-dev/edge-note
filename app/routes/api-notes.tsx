@@ -10,8 +10,11 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
     const q = url.searchParams.get("q");
     const privacy = url.searchParams.get("privacy");
-    const offset = parseInt(url.searchParams.get("offset") || "0", 10);
-    const limit = 24;
+    const page = parseInt(url.searchParams.get("page") || "1", 10);
+    const limit = 20;
+    const offset = url.searchParams.has("page")
+        ? Math.max(0, (isNaN(page) ? 1 : page - 1) * limit)
+        : parseInt(url.searchParams.get("offset") || "0", 10);
 
     const notesResult = await getNotesList(db, { q, privacy, offset, limit });
 

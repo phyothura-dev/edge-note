@@ -1,6 +1,8 @@
 import { MdCatalog, MdPreview } from "md-editor-rt";
 import "md-editor-rt/lib/preview.css";
+import { useContentWidth } from "../hooks/useContentWidth";
 import { useResolvedTheme } from "../hooks/useResolvedTheme";
+import { cn } from "../lib/utils";
 
 interface NotePublicViewerProps {
     title: string;
@@ -9,10 +11,14 @@ interface NotePublicViewerProps {
 
 export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
     const resolvedTheme = useResolvedTheme();
+    const { maxWidthClass } = useContentWidth("standard");
     const scrollElement = typeof document !== 'undefined' ? document.documentElement : 'html';
 
     return (
-        <div className="flex-1 w-full max-w-5xl mx-auto flex flex-col md:flex-row gap-8 p-6 md:p-8 animate-in fade-in duration-500 delay-100">
+        <div className={cn(
+            "flex-1 w-full mx-auto flex flex-col md:flex-row gap-8 p-6 md:p-8 animate-in fade-in duration-500 delay-100 transition-all duration-300",
+            maxWidthClass
+        )}>
             <article className="flex-1 min-w-0 prose prose-lg dark:prose-invert max-w-none prose-headings:font-sans prose-p:text-on-surface-variant prose-headings:text-on-surface">
                 {/* Header for Public View (just the title since AppBar is separate) */}
                 <h1 className="mb-8 text-4xl font-extrabold tracking-tight text-on-surface">{title}</h1>

@@ -7,7 +7,7 @@ export async function getNotesList(
     q,
     privacy,
     offset = 0,
-    limit = 24,
+    limit = 20,
   }: {
     q?: string | null;
     privacy?: string | null;

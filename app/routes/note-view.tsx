@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { data, Link, redirect, useSubmit } from "react-router";
 import { NotePublicViewer } from "../components/NotePublicViewer";
 import { ThemeToggle } from "../components/theme-toggle";
+import { WidthToggle } from "../components/WidthToggle";
 import { AppBar } from "../components/ui/AppBar";
 import { Button } from "../components/ui/Button";
 import { ButtonGroup } from "../components/ui/ButtonGroup";
@@ -12,6 +13,8 @@ import { useUI } from "../components/ui/UIProvider";
 import { notes } from "../drizzle/schema";
 import { getDB } from "../services/db.server";
 import { requireAuth } from "../services/session.server";
+import { useContentWidth } from "../hooks/useContentWidth";
+import { cn } from "../lib/utils";
 import type { Route } from "./+types/note-view";
 import { formatDate } from "~/lib/date";
 import { APP_CONFIG } from "~/config";
@@ -63,6 +66,7 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
     const { note } = loaderData;
     const submit = useSubmit();
     const { showModal, showSnackbar } = useUI();
+    const { maxWidthClass } = useContentWidth("standard");
 
     const formattedCreatedAt = useMemo(() => formatDate(note.createdAt), [note.createdAt]);
     const formattedUpdatedAt = useMemo(() => formatDate(note.updatedAt), [note.updatedAt]);
@@ -144,6 +148,7 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                             <Button variant="tonal" size="md" onClick={handleDelete}>Delete</Button>
                         </div>
 
+                        <WidthToggle defaultWidth="standard" />
                         <ThemeToggle />
 
                         {/* Mobile Actions */}
@@ -180,7 +185,10 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
             />
 
             {/* Metadata Bar */}
-            <div className="w-full max-w-5xl mx-auto px-6 md:px-8 pt-6 flex flex-wrap items-center gap-x-8 gap-y-3 text-[11px] font-medium animate-in fade-in slide-in-from-top-2 duration-500">
+            <div className={cn(
+                "w-full mx-auto px-6 md:px-8 pt-6 flex flex-wrap items-center gap-x-8 gap-y-3 text-[11px] font-medium animate-in fade-in slide-in-from-top-2 duration-500 transition-all duration-300",
+                maxWidthClass
+            )}>
                 <div className="flex items-center gap-2.5">
                     <div className="w-1.5 h-1.5 rounded-full bg-primary/40" />
                     <span className="text-on-surface-variant/70 uppercase tracking-wider font-bold">Created:</span>

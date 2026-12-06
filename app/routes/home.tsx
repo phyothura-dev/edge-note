@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { Plus, Trash2 } from "lucide-react";
 import { getNotesList } from "../services/notes.server";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useActionData, useFetcher, useSearchParams, useSubmit } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { redirect, useActionData, useFetcher, useSearchParams, useSubmit } from "react-router";
 import { HomeHeader } from "../components/HomeHeader";
 import { NoteList } from "../components/NoteList";
 import { SelectionToolbar } from "../components/SelectionToolbar";
@@ -30,18 +30,28 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const q = url.searchParams.get("q");
   const privacy = url.searchParams.get("privacy") || "all";
-  const offset = parseInt(url.searchParams.get("offset") || "0", 10);
-  const limit = 24;
+  const rawPage = parseInt(url.searchParams.get("page") || "1", 10);
+  const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
+  const limit = 20;
+  const offset = (page - 1) * limit;
 
   const notesResult = await getNotesList(db, { q, privacy, offset, limit });
+  const totalPages = Math.max(1, Math.ceil(notesResult.totalNotes / limit));
+
+  if (page > totalPages && notesResult.totalNotes > 0) {
+    const nextUrl = new URL(url);
+    nextUrl.searchParams.set("page", totalPages.toString());
+    return redirect(`${nextUrl.pathname}${nextUrl.search}`);
+  }
 
   return {
     notes: notesResult.notes,
     totalNotes: notesResult.totalNotes,
     q: q || "",
     privacy,
-    hasMore: notesResult.hasMore,
-    nextOffset: notesResult.nextOffset
+    page,
+    totalPages,
+    pageSize: limit,
   };
 }
 
@@ -71,25 +81,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const fetcher = useFetcher<any>();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [notesList, setNotesList] = useState<Note[]>(loaderData.notes);
-  const [hasMore, setHasMore] = useState(loaderData.hasMore);
-  const [nextOffset, setNextOffset] = useState(loaderData.nextOffset);
-
-  useEffect(() => {
-    setNotesList(loaderData.notes);
-    setHasMore(loaderData.hasMore);
-    setNextOffset(loaderData.nextOffset);
-  }, [loaderData.notes, loaderData.hasMore, loaderData.nextOffset]);
-
-  const handleLoadMore = useCallback((newBatch: Note[], serverHasMore: boolean, serverNextOffset: number) => {
-    setNotesList((prev) => {
-      const existingIds = new Set(prev.map(n => n.id.toString()));
-      const uniqueNewNotes = newBatch.filter((n: Note) => !existingIds.has(n.id.toString()));
-      return [...prev, ...uniqueNewNotes];
-    });
-    setHasMore(serverHasMore);
-    setNextOffset(serverNextOffset);
-  }, []);
+  const notesList: Note[] = loaderData.notes;
 
   const selection = useSelectionMode({
     items: notesList,
@@ -108,7 +100,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       const params = new URLSearchParams(window.location.search);
       if (q) params.set("q", q);
       else params.delete("q");
-      params.delete("offset");
+      params.delete("page");
       submit(params, { replace: true });
     }, 300);
     return () => clearTimeout(timer);
@@ -119,9 +111,18 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     const params = new URLSearchParams(window.location.search);
     if (privacy && privacy !== "all") params.set("privacy", privacy);
     else params.delete("privacy");
-    params.delete("offset");
+    params.delete("page");
     submit(params, { replace: true });
   }, [privacy, submit, loaderData.privacy]);
+
+  const handlePageChange = (nextPage: number) => {
+    const params = new URLSearchParams(window.location.search);
+    if (nextPage <= 1) params.delete("page");
+    else params.set("page", nextPage.toString());
+    clearSelection();
+    submit(params);
+    containerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const { showSnackbar, showModal } = useUI();
   const actionData = useActionData<{ success?: boolean }>();
@@ -184,12 +185,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <div className="flex-1 w-full overflow-hidden flex flex-col relative">
         <NoteList
           notes={notesList}
-          hasMore={hasMore}
-          nextOffset={nextOffset}
+          page={loaderData.page}
+          totalPages={loaderData.totalPages}
+          totalNotes={loaderData.totalNotes}
+          pageSize={loaderData.pageSize}
           containerRef={containerRef}
           selection={selection}
-          onDelete={handleDelete}
-          onLoadMore={handleLoadMore}
+          onPageChange={handlePageChange}
         >
           <HomeHeader.Filters
             q={q}

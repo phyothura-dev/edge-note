@@ -1,38 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { useSelectionMode } from '../hooks/useSelection';
 import { NoteCard, type Note } from './NoteCard';
 import { NoteListEmptyState } from './NoteListEmptyState';
-import { NoteListErrorState } from './NoteListErrorState';
-import { NoteListSkeleton } from './NoteListSkeleton';
+import { Pagination } from './Pagination';
 
 type SelectionResult = ReturnType<typeof useSelectionMode>;
 
 interface NoteListProps {
     notes: Note[];
-    hasMore: boolean;
-    nextOffset: number;
+    page: number;
+    totalPages: number;
+    totalNotes: number;
+    pageSize: number;
     containerRef: React.RefObject<HTMLDivElement | null>;
     selection: SelectionResult;
-    onDelete?: () => void;
-    onLoadMore: (newNotes: Note[], hasMore: boolean, nextOffset: number) => void;
+    onPageChange: (page: number) => void;
     children?: React.ReactNode;
 }
 
 export function NoteList({
     notes,
-    hasMore,
-    nextOffset: offset,
+    page,
+    totalPages,
+    totalNotes,
+    pageSize,
     containerRef,
     selection,
-    onDelete,
-    onLoadMore,
+    onPageChange,
     children
 }: NoteListProps) {
     const navigate = useNavigate();
-    const [isLoading, setIsLoading] = useState(false);
-    const [isError, setIsError] = useState(false);
-    const sentinelRef = useRef<HTMLDivElement>(null);
 
     const {
         isSelectionMode,
@@ -42,61 +40,6 @@ export function NoteList({
         toggleSelection,
         startSelectionMode,
     } = selection;
-
-    const fetchMore = useCallback(async () => {
-        if (isLoading || !hasMore) return;
-
-        setIsLoading(true);
-        setIsError(false);
-
-        try {
-            const params = new URLSearchParams();
-            const currentQ = new URLSearchParams(window.location.search).get("q");
-            const currentPrivacy = new URLSearchParams(window.location.search).get("privacy");
-            if (currentQ) params.set("q", currentQ);
-            if (currentPrivacy) params.set("privacy", currentPrivacy);
-            params.set("offset", offset.toString());
-
-            const res = await fetch(`/api-notes?${params.toString()}`);
-            if (!res.ok) throw new Error("Failed to fetch");
-
-            const data = await res.json() as {
-                notes: Note[];
-                hasMore: boolean;
-                nextOffset: number;
-            };
-
-            if (data.notes) {
-                onLoadMore(data.notes, data.hasMore, data.nextOffset);
-            }
-        } catch (err) {
-            console.error("Infinite scroll error:", err);
-            setIsError(true);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [isLoading, hasMore, offset, onLoadMore]);
-
-    // Intersection Observer for Infinite Scroll
-    useEffect(() => {
-        if (!hasMore || isLoading || isError) return;
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (entries[0].isIntersecting) {
-                    fetchMore();
-                }
-            },
-            { threshold: 0.1, root: null }
-        );
-
-        const currentSentinel = sentinelRef.current;
-        if (currentSentinel) observer.observe(currentSentinel);
-
-        return () => {
-            if (currentSentinel) observer.unobserve(currentSentinel);
-        };
-    }, [hasMore, isLoading, isError, fetchMore]);
 
     const handleNoteClick = useCallback((note: Note) => {
         if (isSelectionMode) {
@@ -123,7 +66,7 @@ export function NoteList({
             >
                 {children}
 
-                <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 p-4 md:p-6 pb-24">
+                <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 p-4 md:p-6">
                     {notes.map((note) => (
                         <NoteCard
                             key={note.id}
@@ -134,20 +77,18 @@ export function NoteList({
                         />
                     ))}
 
-                    {notes.length === 0 && !isLoading && !isError && (
+                    {notes.length === 0 && (
                         <NoteListEmptyState />
                     )}
-
-                    {/* Sentinel / Footer Area */}
-                    {(hasMore || isError) && (
-                        <div ref={sentinelRef} className="col-span-full pb-8 pt-0 flex flex-col items-center justify-center min-h-25">
-                            {isLoading && <NoteListSkeleton />}
-                            {isError && !isLoading && (
-                                <NoteListErrorState onRetry={fetchMore} />
-                            )}
-                        </div>
-                    )}
                 </div>
+
+                <Pagination
+                    page={page}
+                    totalPages={totalPages}
+                    totalNotes={totalNotes}
+                    pageSize={pageSize}
+                    onPageChange={onPageChange}
+                />
 
                 {/* Selection Box */}
                 {selectionBox && (

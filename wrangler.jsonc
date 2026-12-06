@@ -4,7 +4,7 @@
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "edge-note",
+	"name": "note",
 	"compatibility_date": "2025-04-04",
 	"main": "./workers/app.ts",
 	"observability": {
@@ -38,7 +38,7 @@
 		{
 			"binding": "DB",
 			"database_name": "edge-note-db",
-			"database_id": "d54d02f3-a4e2-4249-8556-0b4618627e85"
+			"database_id": "f9eb2ff8-9fb1-4994-9ab4-42eb1297f6d8"
 		}
 	]
 }

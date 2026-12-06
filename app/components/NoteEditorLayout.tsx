@@ -1,12 +1,15 @@
-import { ArrowLeft, Loader2, Save } from "lucide-react";
+import { ArrowLeft, Loader2, RotateCcw, Save } from "lucide-react";
 import { MdEditor } from "md-editor-rt";
 import "md-editor-rt/lib/style.css";
-import { useEffect, useState } from "react";
-import { Form, Link, useSubmit } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Form, Link, useNavigation, useSubmit } from "react-router";
+import { useContentWidth } from "../hooks/useContentWidth";
+import { type NoteDraftData, useNoteDraft } from "../hooks/useNoteDraft";
 import { useResolvedTheme } from "../hooks/useResolvedTheme";
 import { cn } from "../lib/utils";
 import { NoteMetadataEditor } from "./NoteMetadataEditor";
 import { ThemeToggle } from "./theme-toggle";
+import { WidthToggle } from "./WidthToggle";
 import { AppBar } from "./ui/AppBar";
 import { Button } from "./ui/Button";
 import { useUI } from "./ui/UIProvider";
@@ -15,6 +18,7 @@ interface NoteEditorLayoutProps {
     title: string;
     backLink: string;
     formId: string;
+    draftKey?: string;
     isSubmitting: boolean;
     initialTitle?: string;
     initialSlug?: string;
@@ -32,6 +36,7 @@ export function NoteEditorLayout({
     title,
     backLink,
     formId,
+    draftKey,
     isSubmitting,
     initialTitle = "",
     initialSlug = "",
@@ -39,11 +44,75 @@ export function NoteEditorLayout({
     initialIsPublic = false,
     errors,
 }: NoteEditorLayoutProps) {
+    const [noteTitle, setNoteTitle] = useState(initialTitle);
+    const [slug, setSlug] = useState(initialSlug);
     const [content, setContent] = useState(initialContent);
     const [isPublic, setIsPublic] = useState(initialIsPublic);
     const [isPreviewEnabled, setIsPreviewEnabled] = useState(true);
     const resolvedTheme = useResolvedTheme();
+    const { maxWidthClass } = useContentWidth("wide");
     const submit = useSubmit();
+    const navigation = useNavigation();
+    const { showSnackbar } = useUI();
+
+    const initialValues = useMemo<NoteDraftData>(() => ({
+        title: initialTitle,
+        slug: initialSlug,
+        content: initialContent,
+        isPublic: initialIsPublic,
+    }), [initialTitle, initialSlug, initialContent, initialIsPublic]);
+
+    const currentValues = useMemo<NoteDraftData>(() => ({
+        title: noteTitle,
+        slug,
+        content,
+        isPublic,
+    }), [noteTitle, slug, content, isPublic]);
+
+    const handleRestoreDraft = useCallback((draft: NoteDraftData) => {
+        setNoteTitle(draft.title);
+        setSlug(draft.slug);
+        setContent(draft.content);
+        setIsPublic(draft.isPublic);
+    }, []);
+
+    const {
+        hasDraft,
+        restoredFromCache,
+        clearDraft,
+        discardDraft,
+    } = useNoteDraft({
+        draftKey: draftKey || formId,
+        initialValues,
+        currentValues,
+        onRestore: handleRestoreDraft,
+    });
+
+    const restoredNotifiedRef = useRef(false);
+    useEffect(() => {
+        if (restoredFromCache && !restoredNotifiedRef.current) {
+            restoredNotifiedRef.current = true;
+            showSnackbar("Unsaved draft restored");
+        }
+    }, [restoredFromCache, showSnackbar]);
+
+    // Clear draft only when form submission succeeds and redirects
+    const wasSubmittingRef = useRef(false);
+    useEffect(() => {
+        if (navigation.state === "submitting") {
+            wasSubmittingRef.current = true;
+        } else if (wasSubmittingRef.current && navigation.state === "loading") {
+            wasSubmittingRef.current = false;
+            clearDraft();
+        } else if (navigation.state === "idle") {
+            wasSubmittingRef.current = false;
+        }
+    }, [navigation.state, clearDraft]);
+
+    const handleDiscardDraft = () => {
+        discardDraft();
+        showSnackbar("Draft discarded");
+    };
 
     const handleSave = () => {
         const form = document.getElementById(formId) as HTMLFormElement;
@@ -61,8 +130,6 @@ export function NoteEditorLayout({
         return () => window.removeEventListener('resize', checkMobile);
     }, []);
 
-    const { showSnackbar } = useUI();
-    
     useEffect(() => {
         if (errors?.global) {
             showSnackbar(errors.global);
@@ -73,7 +140,16 @@ export function NoteEditorLayout({
         <div className="flex flex-col h-screen bg-background">
             <AppBar
                 className="bg-background/80 backdrop-blur-md px-4"
-                title={title}
+                title={
+                    <div className="flex items-center gap-3">
+                        <span>{title}</span>
+                        {hasDraft && (
+                            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container">
+                                Draft saved
+                            </span>
+                        )}
+                    </div>
+                }
                 startAction={
                     <Link to={backLink} viewTransition tabIndex={-1}>
                         <Button variant="icon" icon={<ArrowLeft className="w-6 h-6" />} />
@@ -81,6 +157,19 @@ export function NoteEditorLayout({
                 }
                 endAction={
                     <div className="flex items-center gap-2 pe-2">
+                        {hasDraft && (
+                            <Button
+                                type="button"
+                                variant="text"
+                                size="sm"
+                                onClick={handleDiscardDraft}
+                                title="Discard unsaved draft"
+                                icon={<RotateCcw className="w-4 h-4" />}
+                                className="text-on-surface-variant hover:text-error"
+                            >
+                                <span className="hidden sm:inline">Discard</span>
+                            </Button>
+                        )}
                         <Link to={backLink} className="hidden md:block" viewTransition tabIndex={-1}>
                             <Button variant="text">Cancel</Button>
                         </Link>
@@ -93,18 +182,21 @@ export function NoteEditorLayout({
                         >
                             Save
                         </Button>
+                        <WidthToggle defaultWidth="wide" />
                         <ThemeToggle />
                     </div>
                 }
             />
 
-            <main className="flex-1 w-full pb-4 md:pb-6 max-w-7xl mx-auto overflow-hidden flex flex-col">
+            <main className={cn("flex-1 w-full pb-4 md:pb-6 mx-auto overflow-hidden flex flex-col transition-all duration-300", maxWidthClass)}>
                 <Form method="post" id={formId} className="flex flex-col gap-6 h-full">
                     <NoteMetadataEditor
-                        title={initialTitle}
+                        title={noteTitle}
                         isPublic={isPublic}
-                        slug={initialSlug}
+                        slug={slug}
                         errors={errors}
+                        onTitleChange={setNoteTitle}
+                        onSlugChange={setSlug}
                         onIsPublicChange={setIsPublic}
                     />
 

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { NotePublicViewer } from "../components/NotePublicViewer";
 import { ThemeToggle } from "../components/theme-toggle";
+import { WidthToggle } from "../components/WidthToggle";
 import { AppBar } from "../components/ui/AppBar";
 import { notes } from "../drizzle/schema";
 import { getDB } from "../services/db.server";
@@ -74,6 +75,7 @@ export default function NotePublicView({ loaderData }: Route.ComponentProps) {
                                 <span className="hidden md:inline">Raw</span>
                             </Button>
                         )}
+                        <WidthToggle defaultWidth="standard" />
                         <ThemeToggle />
                     </div>
                 }

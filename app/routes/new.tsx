@@ -67,6 +67,7 @@ export default function NewNote() {
             title="New Note"
             backLink="/"
             formId="new-note-form"
+            draftKey="new"
             isSubmitting={isSubmitting}
             errors={actionData?.errors}
         />

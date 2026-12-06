@@ -10,6 +10,8 @@ interface NoteMetadataEditorProps {
         title?: string;
         slug?: string;
     };
+    onTitleChange: (val: string) => void;
+    onSlugChange: (val: string) => void;
     onIsPublicChange: (val: boolean) => void;
 }
 
@@ -18,6 +20,8 @@ export function NoteMetadataEditor({
     isPublic,
     slug,
     errors,
+    onTitleChange,
+    onSlugChange,
     onIsPublicChange
 }: NoteMetadataEditorProps) {
     return (
@@ -27,7 +31,8 @@ export function NoteMetadataEditor({
                     name="title"
                     label="Title"
                     placeholder="Note Title"
-                    defaultValue={title}
+                    value={title}
+                    onChange={(e) => onTitleChange(e.target.value)}
                     error={errors?.title}
                 />
             </div>
@@ -49,7 +54,8 @@ export function NoteMetadataEditor({
                     name="slug"
                     label={isPublic ? "Slug (Required)" : "Slug"}
                     placeholder="custom-slug"
-                    defaultValue={slug}
+                    value={slug}
+                    onChange={(e) => onSlugChange(e.target.value)}
                     error={errors?.slug}
                     required={isPublic}
                 />
