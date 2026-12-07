@@ -146,10 +146,13 @@ npm run deploy
 
 ## License
 
-Edge Note is licensed under the Apache 2.0 license.
+Edge Note is licensed under the Apache 2.0 license (see [LICENSE](./LICENSE) and [NOTICE](./NOTICE)).
+
+This repository (`phyothura-dev/edge-note`) is forked from [kaungkhantjc/edge-note](https://github.com/kaungkhantjc/edge-note) and includes additional features (draft cache store, screen width adjuster, pagination, Markdown file import, and PWA/offline support).
 
 ```
 Copyright 2026 Kaung Khant Kyaw.
+Modifications Copyright 2026 Phyo Thura.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

@@ -1,0 +1,31 @@
+Edge Note
+Copyright 2026 Kaung Khant Kyaw
+
+This project is a derivative work forked from:
+https://github.com/kaungkhantjc/edge-note
+
+Modifications and additional features by Phyo Thura (https://github.com/phyothura-dev/edge-note):
+- Draft cache store (localStorage auto-save & restore for new/edit notes)
+- Screen width adjuster (Compact / Standard / Wide / Full layout presets)
+- Server-side URL pagination (20 notes per page)
+- Markdown file import (single and multi-file import on dashboard & editor)
+- PWA support (Web App Manifest, Service Worker caching, IndexedDB offline store, and auto-sync queue)
+- Updated Wrangler configuration (wrangler.jsonc)
+
+Modified original files include:
+- wrangler.jsonc
+- app/root.tsx
+- app/routes.ts
+- app/routes/home.tsx
+- app/routes/new.tsx
+- app/routes/note-view.tsx
+- app/routes/note-edit.tsx
+- app/routes/note-public-view.tsx
+- app/routes/api-notes.tsx
+- app/services/notes.server.ts
+- app/components/HomeHeader.tsx
+- app/components/NoteCard.tsx
+- app/components/NoteList.tsx
+- app/components/NoteEditorLayout.tsx
+- app/components/NoteMetadataEditor.tsx
+- app/components/NotePublicViewer.tsx
