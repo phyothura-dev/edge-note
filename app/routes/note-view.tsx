@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { ArrowLeft, Copy, ExternalLink, Globe, Lock, MoreVertical, Pen, Trash2, FileText } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { data, Link, redirect, useSubmit } from "react-router";
 import { NotePublicViewer } from "../components/NotePublicViewer";
+import { useOffline } from "../components/OfflineProvider";
 import { ThemeToggle } from "../components/theme-toggle";
 import { WidthToggle } from "../components/WidthToggle";
 import { AppBar } from "../components/ui/AppBar";
@@ -18,6 +19,7 @@ import { cn } from "../lib/utils";
 import type { Route } from "./+types/note-view";
 import { formatDate } from "~/lib/date";
 import { APP_CONFIG } from "~/config";
+import { cacheFullNote, getOfflineNote, saveOfflineDelete } from "~/lib/offline-db";
 
 export function meta({ data }: Route.MetaArgs) {
     if (!data || !data.note) {
@@ -48,6 +50,41 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     return { note };
 }
 
+export async function clientLoader({
+    params,
+    serverLoader,
+}: Route.ClientLoaderArgs) {
+    const loadFromOffline = async () => {
+        const cached = await getOfflineNote(params.id);
+        if (!cached || cached.content === undefined) {
+            throw new Response("Not Found", { status: 404 });
+        }
+        return {
+            note: {
+                id: cached.id as unknown as number,
+                title: cached.title,
+                content: cached.content,
+                isPublic: cached.isPublic,
+                slug: cached.slug,
+                createdAt: cached.createdAt ? new Date(cached.createdAt) : null,
+                updatedAt: cached.updatedAt ? new Date(cached.updatedAt) : null,
+            },
+        };
+    };
+
+    if (params.id.startsWith("local-") || (typeof navigator !== "undefined" && !navigator.onLine)) {
+        return loadFromOffline();
+    }
+
+    try {
+        const result = await serverLoader();
+        await cacheFullNote(result.note);
+        return result;
+    } catch {
+        return loadFromOffline();
+    }
+}
+
 export async function action({ request, params, context }: Route.ActionArgs) {
     await requireAuth(request, context.cloudflare.env);
     const noteId = parseInt(params.id, 10);
@@ -62,11 +99,36 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return redirect("/?deleted=1");
 }
 
+export async function clientAction({
+    params,
+    serverAction,
+}: Route.ClientActionArgs) {
+    if (params.id.startsWith("local-") || (typeof navigator !== "undefined" && !navigator.onLine)) {
+        await saveOfflineDelete([params.id]);
+        return redirect("/?deleted=1");
+    }
+
+    try {
+        return await serverAction();
+    } catch {
+        await saveOfflineDelete([params.id]);
+        return redirect("/?deleted=1");
+    }
+}
+
 export default function NoteView({ loaderData }: Route.ComponentProps) {
     const { note } = loaderData;
     const submit = useSubmit();
     const { showModal, showSnackbar } = useUI();
     const { maxWidthClass } = useContentWidth("standard");
+    const { refreshPendingCount } = useOffline();
+
+    useEffect(() => {
+        if (!String(note.id).startsWith("local-")) {
+            void cacheFullNote(note);
+        }
+        void refreshPendingCount();
+    }, [note, refreshPendingCount]);
 
     const formattedCreatedAt = useMemo(() => formatDate(note.createdAt), [note.createdAt]);
     const formattedUpdatedAt = useMemo(() => formatDate(note.updatedAt), [note.updatedAt]);

@@ -16,6 +16,13 @@ import type { Note } from "../components/NoteCard";
 import { Link } from "react-router";
 import { Button } from "../components/ui/Button";
 import { APP_CONFIG } from "~/config";
+import {
+  cacheNotesList,
+  getOfflineNotesList,
+  saveOfflineCreate,
+  saveOfflineDelete,
+} from "~/lib/offline-db";
+import { useOffline } from "../components/OfflineProvider";
 
 export function meta({ }: Route.MetaArgs) {
   return [
@@ -53,6 +60,31 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     totalPages,
     pageSize: limit,
   };
+}
+
+export async function clientLoader({
+  request,
+  serverLoader,
+}: Route.ClientLoaderArgs) {
+  const url = new URL(request.url);
+  const q = url.searchParams.get("q");
+  const privacy = url.searchParams.get("privacy") || "all";
+  const rawPage = parseInt(url.searchParams.get("page") || "1", 10);
+  const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
+
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    const offline = await getOfflineNotesList({ q, privacy, page, limit: 20 });
+    return { ...offline, q: q || "", privacy };
+  }
+
+  try {
+    const data = await serverLoader();
+    await cacheNotesList(data.notes);
+    return data;
+  } catch {
+    const offline = await getOfflineNotesList({ q, privacy, page, limit: 20 });
+    return { ...offline, q: q || "", privacy };
+  }
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -108,12 +140,75 @@ export async function action({ request, context }: Route.ActionArgs) {
   return { error: "Invalid intent" };
 }
 
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  const cloned = request.clone();
+  const runOfflineAction = async () => {
+    const formData = await cloned.formData();
+    const intent = formData.get("intent");
+
+    if (intent === "delete_batch") {
+      const ids = formData.getAll("id").map((id) => String(id));
+      if (ids.length > 0) {
+        await saveOfflineDelete(ids);
+      }
+      return { success: true, deletedCount: ids.length };
+    }
+
+    if (intent === "import_notes") {
+      const rawNotes = formData.get("notes") as string | null;
+      if (!rawNotes) return { error: "No notes provided" };
+      const parsed = JSON.parse(rawNotes) as Array<{
+        title?: string;
+        content?: string;
+      }>;
+      const valid = parsed
+        .slice(0, 50)
+        .filter((n) => typeof n.content === "string" && n.content.trim().length > 0);
+      for (const n of valid) {
+        await saveOfflineCreate({
+          title: n.title?.trim() || "Untitled",
+          slug: "",
+          content: n.content!,
+          isPublic: false,
+        });
+      }
+      return { success: true, importedCount: valid.length };
+    }
+
+    return { error: "Action unavailable offline" };
+  };
+
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return runOfflineAction();
+  }
+
+  try {
+    return await serverAction();
+  } catch {
+    return runOfflineAction();
+  }
+}
+
 export default function Home({ loaderData }: Route.ComponentProps) {
   const submit = useSubmit();
   const fetcher = useFetcher<any>();
   const containerRef = useRef<HTMLDivElement>(null);
+  const { refreshPendingCount } = useOffline();
 
   const notesList: Note[] = loaderData.notes;
+
+  useEffect(() => {
+    void cacheNotesList(loaderData.notes);
+  }, [loaderData.notes]);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data) {
+      void refreshPendingCount();
+    }
+  }, [fetcher.state, fetcher.data, refreshPendingCount]);
 
   const selection = useSelectionMode({
     items: notesList,

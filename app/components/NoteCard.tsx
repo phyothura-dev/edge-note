@@ -1,4 +1,4 @@
-import { Globe, Lock } from "lucide-react";
+import { CloudOff, Globe, Lock } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { formatDate } from "~/lib/date";
 import { cn } from "../lib/utils";
@@ -9,6 +9,7 @@ export interface Note {
     excerpt: string;
     date: string;
     isPublic: boolean;
+    pendingSync?: boolean;
 }
 
 interface NoteCardProps {
@@ -183,9 +184,20 @@ export const NoteCard = React.memo(function NoteCard({
             </p>
 
             <div className="mt-auto flex items-center justify-between pt-4">
-                <span className={cn("text-xs font-medium px-2.5 py-1 rounded-lg tracking-wide", selected ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface-variant")}>
-                    {formattedDate}
-                </span>
+                <div className="flex items-center gap-1.5">
+                    <span className={cn("text-xs font-medium px-2.5 py-1 rounded-lg tracking-wide", selected ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface-variant")}>
+                        {formattedDate}
+                    </span>
+                    {note.pendingSync && (
+                        <span
+                            title="Saved offline, waiting to sync"
+                            className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container"
+                        >
+                            <CloudOff className="w-3 h-3" />
+                            Sync
+                        </span>
+                    )}
+                </div>
 
                 <div className={cn(
                     "flex items-center justify-center size-8 rounded-full text-[10px] font-bold uppercase tracking-wider",

@@ -1,8 +1,10 @@
-import { FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen } from "lucide-react";
+import { Download, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, WifiOff } from "lucide-react";
 import { useRef } from "react";
 import { Form, Link } from "react-router";
 import { cn } from "~/lib/utils";
+import { clearOfflineStore } from "~/lib/offline-db";
 import { APP_CONFIG } from "~/config";
+import { useOffline } from "./OfflineProvider";
 import { ThemeToggle } from "./theme-toggle";
 import { AppBar } from "./ui/AppBar";
 import { Button } from "./ui/Button";
@@ -29,6 +31,14 @@ export function HomeHeader({
     isImporting = false,
 }: HomeHeaderProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const { isOnline, pendingCount, isSyncing, canInstall, promptInstall, syncNow } = useOffline();
+
+    const handleLogoutSubmit = () => {
+        void clearOfflineStore();
+        if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: "CLEAR_CACHE" });
+        }
+    };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
@@ -50,11 +60,28 @@ export function HomeHeader({
                         <img src="/favicon.svg" alt={APP_CONFIG.name} className="h-10 w-10" />
                         <div className="flex flex-col">
                             <span className="font-bold text-xl leading-tight tracking-tight text-primary">{APP_CONFIG.name}</span>
-                            <div className="flex items-center gap-1 mt-0.5">
+                            <div className="flex items-center gap-2 mt-0.5">
                                 <span className="text-xs font-medium text-on-surface-variant/70 flex items-center gap-1.5">
                                     <span className="w-1 h-1 rounded-full bg-primary/40" />
                                     {totalNotes} notes
                                 </span>
+                                {!isOnline && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-error-container text-on-error-container">
+                                        <WifiOff className="w-3 h-3" />
+                                        Offline
+                                    </span>
+                                )}
+                                {isOnline && pendingCount > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void syncNow()}
+                                        className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container cursor-pointer"
+                                        title="Sync pending offline changes"
+                                    >
+                                        <RefreshCw className={cn("w-3 h-3", isSyncing && "animate-spin")} />
+                                        {isSyncing ? "Syncing..." : `Sync (${pendingCount})`}
+                                    </button>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -115,8 +142,17 @@ export function HomeHeader({
                                 icon={isImporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileUp className="w-5 h-5" />}
                             />
                         )}
+                        {canInstall && (
+                            <Button
+                                type="button"
+                                variant="icon"
+                                onClick={() => void promptInstall()}
+                                title="Install Edge Note app"
+                                icon={<Download className="w-5 h-5" />}
+                            />
+                        )}
                         <ThemeToggle />
-                        <Form action="/logout" method="post">
+                        <Form action="/logout" method="post" onSubmit={handleLogoutSubmit}>
                             <Button variant="icon" icon={<LogOut className="w-5 h-5" />} title="Logout" />
                         </Form>
                     </div>

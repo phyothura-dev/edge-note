@@ -20,6 +20,10 @@ export default [
         file: "routes/api-notes.tsx",
     },
     {
+        path: "api-sync",
+        file: "routes/api-sync.tsx",
+    },
+    {
         path: "raw/s/:slug",
         file: "routes/note-raw-view.tsx",
     },

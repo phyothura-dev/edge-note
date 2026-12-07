@@ -46,10 +46,13 @@ export const links: Route.LinksFunction = () => [
     href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
   },
   { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+  { rel: "apple-touch-icon", href: "/icon-192.png" },
+  { rel: "manifest", href: "/manifest.webmanifest" },
 ];
 
 import { ThemeProvider } from "./components/theme-provider";
 import { UIProvider } from "./components/ui/UIProvider";
+import { OfflineProvider } from "./components/OfflineProvider";
 import { useRouteLoaderData } from "react-router";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -101,6 +104,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#005f02" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <Meta />
         <Links />
@@ -108,7 +112,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <ThemeProvider specifiedTheme={initialTheme}>
           <UIProvider>
-            {children}
+            <OfflineProvider>
+              {children}
+            </OfflineProvider>
           </UIProvider>
         </ThemeProvider>
         <ScrollRestoration />

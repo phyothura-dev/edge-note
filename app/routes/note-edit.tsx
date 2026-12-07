@@ -1,11 +1,14 @@
 import { eq, ne, and } from "drizzle-orm";
+import { useEffect } from "react";
 import { redirect, useActionData, useNavigation } from "react-router";
 import { NoteEditorLayout } from "../components/NoteEditorLayout";
+import { useOffline } from "../components/OfflineProvider";
 import { notes } from "../drizzle/schema";
 import { getDB } from "../services/db.server";
 import { requireAuth } from "../services/session.server";
 import type { Route } from "./+types/note-edit";
 import { APP_CONFIG } from "~/config";
+import { cacheFullNote, getOfflineNote, saveOfflineUpdate } from "~/lib/offline-db";
 
 export function meta({ data }: Route.MetaArgs) {
     if (!data || !data.note) {
@@ -34,6 +37,41 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     }
 
     return { note };
+}
+
+export async function clientLoader({
+    params,
+    serverLoader,
+}: Route.ClientLoaderArgs) {
+    const loadFromOffline = async () => {
+        const cached = await getOfflineNote(params.id);
+        if (!cached || cached.content === undefined) {
+            throw new Response("Not Found", { status: 404 });
+        }
+        return {
+            note: {
+                id: cached.id as unknown as number,
+                title: cached.title,
+                content: cached.content,
+                isPublic: cached.isPublic,
+                slug: cached.slug,
+                createdAt: cached.createdAt ? new Date(cached.createdAt) : null,
+                updatedAt: cached.updatedAt ? new Date(cached.updatedAt) : null,
+            },
+        };
+    };
+
+    if (params.id.startsWith("local-") || (typeof navigator !== "undefined" && !navigator.onLine)) {
+        return loadFromOffline();
+    }
+
+    try {
+        const result = await serverLoader();
+        await cacheFullNote(result.note);
+        return result;
+    } catch {
+        return loadFromOffline();
+    }
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -91,11 +129,55 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return redirect(`/${noteId}`);
 }
 
+export async function clientAction({
+    params,
+    request,
+    serverAction,
+}: Route.ClientActionArgs) {
+    const cloned = request.clone();
+
+    const saveOffline = async () => {
+        const formData = await cloned.formData();
+        const title = (formData.get("title") as string) || "";
+        const slug = (formData.get("slug") as string | null)?.trim() || "";
+        const content = (formData.get("content") as string) || "";
+        const isPublic = formData.get("isPublic") === "true";
+
+        if (!content) {
+            return { errors: { content: "Content is required" } };
+        }
+        if (isPublic && !slug) {
+            return { errors: { slug: "Slug is required for public notes" } };
+        }
+
+        await saveOfflineUpdate(params.id, { title, slug, content, isPublic });
+        return redirect(`/${params.id}`);
+    };
+
+    if (params.id.startsWith("local-") || (typeof navigator !== "undefined" && !navigator.onLine)) {
+        return saveOffline();
+    }
+
+    try {
+        return await serverAction();
+    } catch {
+        return saveOffline();
+    }
+}
+
 export default function EditNote({ loaderData }: Route.ComponentProps) {
     const { note } = loaderData;
     const navigation = useNavigation();
     const actionData = useActionData<typeof action>();
     const isSubmitting = navigation.state === "submitting";
+    const { refreshPendingCount } = useOffline();
+
+    useEffect(() => {
+        if (!String(note.id).startsWith("local-")) {
+            void cacheFullNote(note);
+        }
+        void refreshPendingCount();
+    }, [note, refreshPendingCount]);
 
     return (
         <NoteEditorLayout
