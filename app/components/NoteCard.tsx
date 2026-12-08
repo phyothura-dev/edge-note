@@ -169,10 +169,28 @@ export const NoteCard = React.memo(function NoteCard({
             onTouchMove={handleTouchMove}
             onTouchCancel={handleTouchCancel}
         >
-            <div className="flex justify-between items-start mb-3 gap-2">
-                <h3 className={cn("font-bold text-lg leading-snug line-clamp-2 transition-colors font-sans tracking-tight", selected ? "text-on-secondary-container" : "text-on-surface")}>
-                    {note.title}
-                </h3>
+            <div className="flex justify-between items-start mb-2 gap-2">
+                <div className="min-w-0 flex-1">
+                    {note.categoryName && (
+                        <div className="flex items-center gap-1.5 mb-1.5">
+                            <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: note.categoryColor || "#005f02" }}
+                            />
+                            <span
+                                className={cn(
+                                    "text-[11px] font-semibold tracking-wide truncate",
+                                    selected ? "text-on-secondary-container/80" : "text-on-surface-variant"
+                                )}
+                            >
+                                {note.categoryName}
+                            </span>
+                        </div>
+                    )}
+                    <h3 className={cn("font-bold text-lg leading-snug line-clamp-2 transition-colors font-sans tracking-tight", selected ? "text-on-secondary-container" : "text-on-surface")}>
+                        {note.title}
+                    </h3>
+                </div>
                 {selected && (
                     <div className="bg-primary text-on-primary rounded-full p-1 shrink-0 animate-in zoom-in duration-200">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
@@ -182,7 +200,11 @@ export const NoteCard = React.memo(function NoteCard({
                 )}
             </div>
 
-            <p className={cn("text-base leading-relaxed line-clamp-4 grow font-normal", selected ? "text-on-secondary-container/80" : "text-on-surface-variant")}>
+            <p className={cn(
+                "text-base leading-relaxed grow font-normal",
+                note.categoryName ? "line-clamp-3" : "line-clamp-4",
+                selected ? "text-on-secondary-container/80" : "text-on-surface-variant"
+            )}>
                 {note.excerpt || "No additional text"}
             </p>
 
@@ -191,21 +213,6 @@ export const NoteCard = React.memo(function NoteCard({
                     <span className={cn("text-xs font-medium px-2.5 py-1 rounded-lg tracking-wide shrink-0", selected ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface-variant")}>
                         {formattedDate}
                     </span>
-                    {note.categoryName && (
-                        <span
-                            className={cn(
-                                "inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full truncate max-w-28",
-                                selected ? "bg-primary/15 text-on-secondary-container" : "bg-surface-container text-on-surface-variant"
-                            )}
-                            title={note.categoryName}
-                        >
-                            <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: note.categoryColor || "#005f02" }}
-                            />
-                            <span className="truncate">{note.categoryName}</span>
-                        </span>
-                    )}
                     {note.pendingSync && (
                         <span
                             title="Saved offline, waiting to sync"

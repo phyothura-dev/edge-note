@@ -1,5 +1,5 @@
-import { Download, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, Tag, WifiOff } from "lucide-react";
-import { useRef } from "react";
+import { Check, ChevronDown, Download, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, SlidersHorizontal, Tag, WifiOff } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Form, Link } from "react-router";
 import { cn } from "~/lib/utils";
 import { clearOfflineStore } from "~/lib/offline-db";
@@ -11,7 +11,6 @@ import { AppBar } from "./ui/AppBar";
 import { Button } from "./ui/Button";
 import { SearchBar } from "./ui/Input";
 import { SegmentedButton } from "./ui/SegmentedButton";
-import { Select } from "./ui/Select";
 
 interface HomeHeaderProps {
     isVisible: boolean;
@@ -113,10 +112,10 @@ export function HomeHeader({
                             {onImportFiles && (
                                 <Button
                                     type="button"
-                                    variant="outlined"
+                                    variant="tonal"
                                     disabled={isImporting}
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="rounded-xl h-11 px-4 flex items-center gap-2 font-medium"
+                                    className="rounded-xl h-11 px-4 flex items-center gap-2 font-medium bg-surface-container-high text-on-surface hover:bg-surface-container-high/80"
                                     title="Import Markdown file(s)"
                                     icon={isImporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileUp className="w-5 h-5" />}
                                 >
@@ -187,23 +186,36 @@ HomeHeader.Filters = function HomeHeaderFilters({
     onCategoryChange,
     onManageCategories,
 }: FiltersProps) {
+    const [isCatOpen, setIsCatOpen] = useState(false);
+    const catMenuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleOutside = (e: MouseEvent) => {
+            if (catMenuRef.current && !catMenuRef.current.contains(e.target as Node)) {
+                setIsCatOpen(false);
+            }
+        };
+        if (isCatOpen) {
+            document.addEventListener("mousedown", handleOutside);
+        }
+        return () => document.removeEventListener("mousedown", handleOutside);
+    }, [isCatOpen]);
+
     const categoryOptions = [
-        { label: "All Categories", value: "all", icon: <Tag className="w-4 h-4" /> },
-        { label: "Uncategorized", value: "uncategorized" },
+        { label: "All Categories", value: "all", color: null as string | null },
+        { label: "Uncategorized", value: "uncategorized", color: null as string | null },
         ...categories.map((cat) => ({
             label: cat.name,
             value: cat.id.toString(),
-            icon: (
-                <span
-                    className="w-3 h-3 rounded-full inline-block"
-                    style={{ backgroundColor: cat.color || "#005f02" }}
-                />
-            ),
+            color: cat.color || "#005f02",
         })),
     ];
 
+    const selectedCategory =
+        categoryOptions.find((opt) => opt.value === category) || categoryOptions[0];
+
     return (
-        <div className="max-w-7xl mx-auto w-full px-4 md:px-6 pt-4 md:pt-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="max-w-7xl mx-auto w-full px-4 md:px-6 pt-4 md:pt-6 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             {/* Mobile Search */}
             <div className="md:hidden w-full">
                 <Form method="get" action="/">
@@ -218,25 +230,85 @@ HomeHeader.Filters = function HomeHeaderFilters({
                 </Form>
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto">
-                <div className="flex-1 md:w-56">
-                    <Select
-                        value={category}
-                        onChange={onCategoryChange}
-                        options={categoryOptions}
-                        icon={<Tag className="w-4 h-4" />}
-                    />
-                </div>
-                <Button
+            {/* Category Pill Bar matching SegmentedButton M3 style */}
+            <div className="relative inline-flex items-center gap-1 p-1.5 bg-surface-container rounded-3xl border border-outline-variant/20 shadow-sm w-full md:w-auto" ref={catMenuRef}>
+                <button
                     type="button"
-                    variant="tonal"
+                    onClick={() => setIsCatOpen((prev) => !prev)}
+                    className={cn(
+                        "flex-1 md:flex-initial flex items-center justify-between md:justify-start gap-2.5 px-4 py-2 text-sm font-semibold rounded-[20px] transition-all duration-200 cursor-pointer",
+                        category !== "all"
+                            ? "bg-secondary-container text-on-secondary-container"
+                            : "text-on-surface hover:bg-surface-container-high"
+                    )}
+                >
+                    <span className="flex items-center gap-2 min-w-0">
+                        {selectedCategory.color ? (
+                            <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: selectedCategory.color }}
+                            />
+                        ) : (
+                            <Tag className="w-4 h-4 shrink-0 text-on-surface-variant" />
+                        )}
+                        <span className="truncate">{selectedCategory.label}</span>
+                    </span>
+                    <ChevronDown
+                        className={cn(
+                            "w-4 h-4 shrink-0 text-on-surface-variant transition-transform duration-200",
+                            isCatOpen && "rotate-180"
+                        )}
+                    />
+                </button>
+
+                <div className="w-px h-5 bg-outline-variant/30 shrink-0" />
+
+                <button
+                    type="button"
                     onClick={onManageCategories}
                     title="Manage Categories"
-                    className="h-14 px-4 rounded-xl shrink-0"
-                    icon={<Tag className="w-4 h-4" />}
+                    className="flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded-[20px] transition-colors cursor-pointer shrink-0"
                 >
+                    <SlidersHorizontal className="w-4 h-4" />
                     <span className="hidden sm:inline">Manage</span>
-                </Button>
+                </button>
+
+                {isCatOpen && (
+                    <div className="absolute left-0 top-full mt-2 z-50 w-64 max-h-72 overflow-y-auto rounded-2xl bg-surface-container border border-outline-variant/30 shadow-lg py-1.5 animate-in fade-in zoom-in-95 duration-150">
+                        {categoryOptions.map((opt) => {
+                            const isSelected = opt.value === category;
+                            return (
+                                <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                        onCategoryChange(opt.value);
+                                        setIsCatOpen(false);
+                                    }}
+                                    className={cn(
+                                        "flex w-full items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors text-left cursor-pointer",
+                                        isSelected
+                                            ? "bg-primary-container text-on-primary-container font-semibold"
+                                            : "text-on-surface hover:bg-on-surface/5"
+                                    )}
+                                >
+                                    <span className="flex items-center gap-2.5 min-w-0">
+                                        {opt.color ? (
+                                            <span
+                                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                                style={{ backgroundColor: opt.color }}
+                                            />
+                                        ) : (
+                                            <Tag className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                                        )}
+                                        <span className="truncate">{opt.label}</span>
+                                    </span>
+                                    {isSelected && <Check className="w-4 h-4 shrink-0" />}
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
 
             <SegmentedButton
