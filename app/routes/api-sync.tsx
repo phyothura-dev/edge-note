@@ -12,6 +12,7 @@ interface SyncRequestBody {
         slug?: string;
         content?: string;
         isPublic?: boolean;
+        categoryId?: number | null;
     };
 }
 
@@ -31,6 +32,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
         const slug = body.payload?.slug?.trim() || "";
         const content = body.payload?.content ?? "";
         const isPublic = !!body.payload?.isPublic;
+        const categoryId = body.payload?.categoryId ?? null;
 
         if (!content) {
             return Response.json({ ok: false, error: "Content is required" }, { status: 400 });
@@ -59,6 +61,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
                 slug: finalSlug,
                 content,
                 isPublic: finalIsPublic,
+                categoryId,
             })
             .returning({ id: notes.id });
 
@@ -75,6 +78,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
         const slug = body.payload?.slug?.trim() || "";
         const content = body.payload?.content ?? "";
         const isPublic = !!body.payload?.isPublic;
+        const categoryId = body.payload?.categoryId ?? null;
 
         if (!content) {
             return Response.json({ ok: false, error: "Content is required" }, { status: 400 });
@@ -102,6 +106,7 @@ export async function action({ request, context }: ActionFunctionArgs) {
                 slug: finalSlug,
                 content,
                 isPublic: finalIsPublic,
+                categoryId,
                 updatedAt: new Date(),
             })
             .where(eq(notes.id, noteId));

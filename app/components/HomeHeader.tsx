@@ -1,15 +1,17 @@
-import { Download, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, WifiOff } from "lucide-react";
+import { Download, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, Tag, WifiOff } from "lucide-react";
 import { useRef } from "react";
 import { Form, Link } from "react-router";
 import { cn } from "~/lib/utils";
 import { clearOfflineStore } from "~/lib/offline-db";
 import { APP_CONFIG } from "~/config";
+import type { CategoryItem } from "../services/categories.server";
 import { useOffline } from "./OfflineProvider";
 import { ThemeToggle } from "./theme-toggle";
 import { AppBar } from "./ui/AppBar";
 import { Button } from "./ui/Button";
 import { SearchBar } from "./ui/Input";
 import { SegmentedButton } from "./ui/SegmentedButton";
+import { Select } from "./ui/Select";
 
 interface HomeHeaderProps {
     isVisible: boolean;
@@ -168,6 +170,10 @@ interface FiltersProps {
     onSearchClear: () => void;
     privacy: string;
     onPrivacyChange: (value: string) => void;
+    categories: CategoryItem[];
+    category: string;
+    onCategoryChange: (value: string) => void;
+    onManageCategories: () => void;
 }
 
 HomeHeader.Filters = function HomeHeaderFilters({
@@ -175,10 +181,29 @@ HomeHeader.Filters = function HomeHeaderFilters({
     onSearchChange,
     onSearchClear,
     privacy,
-    onPrivacyChange
+    onPrivacyChange,
+    categories,
+    category,
+    onCategoryChange,
+    onManageCategories,
 }: FiltersProps) {
+    const categoryOptions = [
+        { label: "All Categories", value: "all", icon: <Tag className="w-4 h-4" /> },
+        { label: "Uncategorized", value: "uncategorized" },
+        ...categories.map((cat) => ({
+            label: cat.name,
+            value: cat.id.toString(),
+            icon: (
+                <span
+                    className="w-3 h-3 rounded-full inline-block"
+                    style={{ backgroundColor: cat.color || "#005f02" }}
+                />
+            ),
+        })),
+    ];
+
     return (
-        <div className="max-w-7xl mx-auto w-full px-4 md:px-6 pt-4 md:pt-6 flex flex-col md:flex-row md:items-center md:justify-end gap-4">
+        <div className="max-w-7xl mx-auto w-full px-4 md:px-6 pt-4 md:pt-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             {/* Mobile Search */}
             <div className="md:hidden w-full">
                 <Form method="get" action="/">
@@ -191,6 +216,27 @@ HomeHeader.Filters = function HomeHeaderFilters({
                         onClear={onSearchClear}
                     />
                 </Form>
+            </div>
+
+            <div className="flex items-center gap-2 w-full md:w-auto">
+                <div className="flex-1 md:w-56">
+                    <Select
+                        value={category}
+                        onChange={onCategoryChange}
+                        options={categoryOptions}
+                        icon={<Tag className="w-4 h-4" />}
+                    />
+                </div>
+                <Button
+                    type="button"
+                    variant="tonal"
+                    onClick={onManageCategories}
+                    title="Manage Categories"
+                    className="h-14 px-4 rounded-xl shrink-0"
+                    icon={<Tag className="w-4 h-4" />}
+                >
+                    <span className="hidden sm:inline">Manage</span>
+                </Button>
             </div>
 
             <SegmentedButton

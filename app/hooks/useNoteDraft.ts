@@ -5,6 +5,7 @@ export interface NoteDraftData {
     slug: string;
     content: string;
     isPublic: boolean;
+    categoryId?: string;
     savedAt?: number;
 }
 
@@ -22,12 +23,13 @@ function isSameDraft(a: NoteDraftData, b: NoteDraftData): boolean {
         a.title === b.title &&
         a.slug === b.slug &&
         a.content === b.content &&
-        a.isPublic === b.isPublic
+        a.isPublic === b.isPublic &&
+        (a.categoryId ?? "") === (b.categoryId ?? "")
     );
 }
 
 function isEmptyDraft(data: NoteDraftData): boolean {
-    return !data.title.trim() && !data.slug.trim() && !data.content.trim();
+    return !data.title.trim() && !data.slug.trim() && !data.content.trim() && !data.categoryId;
 }
 
 export function useNoteDraft({
@@ -66,6 +68,7 @@ export function useNoteDraft({
                         slug: parsed.slug ?? "",
                         content: parsed.content ?? "",
                         isPublic: !!parsed.isPublic,
+                        categoryId: parsed.categoryId ?? "",
                     });
                     setHasDraft(true);
                     setRestoredFromCache(true);

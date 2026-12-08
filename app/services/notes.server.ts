@@ -1,16 +1,18 @@
-import { and, count, desc, eq, like, or, sql } from "drizzle-orm";
-import { notes } from "../drizzle/schema";
+import { and, count, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { categories, notes } from "../drizzle/schema";
 
 export async function getNotesList(
   db: any,
   {
     q,
     privacy,
+    category,
     offset = 0,
     limit = 20,
   }: {
     q?: string | null;
     privacy?: string | null;
+    category?: string | null;
     offset?: number;
     limit?: number;
   }
@@ -22,9 +24,13 @@ export async function getNotesList(
       createdAt: notes.createdAt,
       slug: notes.slug,
       isPublic: notes.isPublic,
+      categoryId: notes.categoryId,
+      categoryName: categories.name,
+      categoryColor: categories.color,
       excerpt: sql<string>`SUBSTR(${notes.content}, 1, 200)`,
     })
     .from(notes)
+    .leftJoin(categories, eq(notes.categoryId, categories.id))
     .$dynamic();
 
   let countQuery = db.select({ value: count() }).from(notes).$dynamic();
@@ -45,6 +51,15 @@ export async function getNotesList(
     conditions.push(eq(notes.isPublic, true));
   } else if (privacy === "private") {
     conditions.push(eq(notes.isPublic, false));
+  }
+
+  if (category === "uncategorized") {
+    conditions.push(isNull(notes.categoryId));
+  } else if (category && category !== "all") {
+    const parsedCatId = parseInt(category, 10);
+    if (!isNaN(parsedCatId)) {
+      conditions.push(eq(notes.categoryId, parsedCatId));
+    }
   }
 
   if (conditions.length > 0) {
@@ -71,6 +86,9 @@ export async function getNotesList(
       : new Date().toISOString(),
     slug: n.slug,
     isPublic: !!n.isPublic,
+    categoryId: n.categoryId ?? null,
+    categoryName: n.categoryName ?? null,
+    categoryColor: n.categoryColor ?? null,
   }));
 
   return {

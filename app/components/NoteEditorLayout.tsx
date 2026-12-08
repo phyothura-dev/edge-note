@@ -7,6 +7,7 @@ import { useContentWidth } from "../hooks/useContentWidth";
 import { type NoteDraftData, useNoteDraft } from "../hooks/useNoteDraft";
 import { useResolvedTheme } from "../hooks/useResolvedTheme";
 import { cn } from "../lib/utils";
+import type { CategoryItem } from "../services/categories.server";
 import { NoteMetadataEditor } from "./NoteMetadataEditor";
 import { ThemeToggle } from "./theme-toggle";
 import { WidthToggle } from "./WidthToggle";
@@ -24,6 +25,8 @@ interface NoteEditorLayoutProps {
     initialSlug?: string;
     initialContent?: string;
     initialIsPublic?: boolean;
+    initialCategoryId?: string;
+    categories?: CategoryItem[];
     errors?: {
         title?: string;
         slug?: string;
@@ -42,12 +45,15 @@ export function NoteEditorLayout({
     initialSlug = "",
     initialContent = "",
     initialIsPublic = false,
+    initialCategoryId = "",
+    categories = [],
     errors,
 }: NoteEditorLayoutProps) {
     const [noteTitle, setNoteTitle] = useState(initialTitle);
     const [slug, setSlug] = useState(initialSlug);
     const [content, setContent] = useState(initialContent);
     const [isPublic, setIsPublic] = useState(initialIsPublic);
+    const [categoryId, setCategoryId] = useState(initialCategoryId);
     const [isPreviewEnabled, setIsPreviewEnabled] = useState(true);
     const resolvedTheme = useResolvedTheme();
     const { maxWidthClass } = useContentWidth("wide");
@@ -61,20 +67,23 @@ export function NoteEditorLayout({
         slug: initialSlug,
         content: initialContent,
         isPublic: initialIsPublic,
-    }), [initialTitle, initialSlug, initialContent, initialIsPublic]);
+        categoryId: initialCategoryId,
+    }), [initialTitle, initialSlug, initialContent, initialIsPublic, initialCategoryId]);
 
     const currentValues = useMemo<NoteDraftData>(() => ({
         title: noteTitle,
         slug,
         content,
         isPublic,
-    }), [noteTitle, slug, content, isPublic]);
+        categoryId,
+    }), [noteTitle, slug, content, isPublic, categoryId]);
 
     const handleRestoreDraft = useCallback((draft: NoteDraftData) => {
         setNoteTitle(draft.title);
         setSlug(draft.slug);
         setContent(draft.content);
         setIsPublic(draft.isPublic);
+        setCategoryId(draft.categoryId ?? "");
     }, []);
 
     const {
@@ -247,10 +256,13 @@ export function NoteEditorLayout({
                         title={noteTitle}
                         isPublic={isPublic}
                         slug={slug}
+                        categoryId={categoryId}
+                        categories={categories}
                         errors={errors}
                         onTitleChange={setNoteTitle}
                         onSlugChange={setSlug}
                         onIsPublicChange={setIsPublic}
+                        onCategoryChange={setCategoryId}
                     />
 
                     <div className="flex-1 min-h-0 overflow-hidden px-4 py-1.5 mb-2 flex flex-col">

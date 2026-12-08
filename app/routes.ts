@@ -24,6 +24,10 @@ export default [
         file: "routes/api-sync.tsx",
     },
     {
+        path: "api-categories",
+        file: "routes/api-categories.tsx",
+    },
+    {
         path: "raw/s/:slug",
         file: "routes/note-raw-view.tsx",
     },

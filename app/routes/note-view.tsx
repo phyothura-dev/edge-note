@@ -11,7 +11,7 @@ import { Button } from "../components/ui/Button";
 import { ButtonGroup } from "../components/ui/ButtonGroup";
 import { DropdownItem, DropdownMenu } from "../components/ui/DropdownMenu";
 import { useUI } from "../components/ui/UIProvider";
-import { notes } from "../drizzle/schema";
+import { categories, notes } from "../drizzle/schema";
 import { getDB } from "../services/db.server";
 import { requireAuth } from "../services/session.server";
 import { useContentWidth } from "../hooks/useContentWidth";
@@ -40,7 +40,22 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         throw new Response("Not Found", { status: 404 });
     }
 
-    const result = await db.select().from(notes).where(eq(notes.id, noteId));
+    const result = await db
+        .select({
+            id: notes.id,
+            title: notes.title,
+            content: notes.content,
+            isPublic: notes.isPublic,
+            slug: notes.slug,
+            categoryId: notes.categoryId,
+            categoryName: categories.name,
+            categoryColor: categories.color,
+            createdAt: notes.createdAt,
+            updatedAt: notes.updatedAt,
+        })
+        .from(notes)
+        .leftJoin(categories, eq(notes.categoryId, categories.id))
+        .where(eq(notes.id, noteId));
     const note = result[0];
 
     if (!note) {
@@ -66,6 +81,9 @@ export async function clientLoader({
                 content: cached.content,
                 isPublic: cached.isPublic,
                 slug: cached.slug,
+                categoryId: cached.categoryId ?? null,
+                categoryName: cached.categoryName ?? null,
+                categoryColor: cached.categoryColor ?? null,
                 createdAt: cached.createdAt ? new Date(cached.createdAt) : null,
                 updatedAt: cached.updatedAt ? new Date(cached.updatedAt) : null,
             },
@@ -274,6 +292,15 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                         </>
                     )}
                 </div>
+                {note.categoryName && (
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-high/50 border border-outline-variant/30 text-on-surface">
+                        <span
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ backgroundColor: note.categoryColor || "#005f02" }}
+                        />
+                        <span>{note.categoryName}</span>
+                    </div>
+                )}
             </div>
 
             <NotePublicViewer title={note.title || "Untitled"} content={note.content} />

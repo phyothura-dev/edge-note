@@ -17,11 +17,15 @@ import { Link } from "react-router";
 import { Button } from "../components/ui/Button";
 import { APP_CONFIG } from "~/config";
 import {
+  cacheCategoriesList,
   cacheNotesList,
+  getCachedCategoriesList,
   getOfflineNotesList,
   saveOfflineCreate,
   saveOfflineDelete,
 } from "~/lib/offline-db";
+import { getCategoriesList } from "../services/categories.server";
+import { CategoryManagerModal } from "../components/CategoryManagerModal";
 import { useOffline } from "../components/OfflineProvider";
 
 export function meta({ }: Route.MetaArgs) {
@@ -37,12 +41,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const q = url.searchParams.get("q");
   const privacy = url.searchParams.get("privacy") || "all";
+  const category = url.searchParams.get("category") || "all";
   const rawPage = parseInt(url.searchParams.get("page") || "1", 10);
   const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
   const limit = 20;
   const offset = (page - 1) * limit;
 
-  const notesResult = await getNotesList(db, { q, privacy, offset, limit });
+  const [notesResult, categoriesList] = await Promise.all([
+    getNotesList(db, { q, privacy, category, offset, limit }),
+    getCategoriesList(db),
+  ]);
   const totalPages = Math.max(1, Math.ceil(notesResult.totalNotes / limit));
 
   if (page > totalPages && notesResult.totalNotes > 0) {
@@ -54,8 +62,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     notes: notesResult.notes,
     totalNotes: notesResult.totalNotes,
+    categories: categoriesList,
     q: q || "",
     privacy,
+    category,
     page,
     totalPages,
     pageSize: limit,
@@ -69,21 +79,35 @@ export async function clientLoader({
   const url = new URL(request.url);
   const q = url.searchParams.get("q");
   const privacy = url.searchParams.get("privacy") || "all";
+  const category = url.searchParams.get("category") || "all";
   const rawPage = parseInt(url.searchParams.get("page") || "1", 10);
   const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
 
   if (typeof navigator !== "undefined" && !navigator.onLine) {
-    const offline = await getOfflineNotesList({ q, privacy, page, limit: 20 });
-    return { ...offline, q: q || "", privacy };
+    const offline = await getOfflineNotesList({ q, privacy, category, page, limit: 20 });
+    return {
+      ...offline,
+      categories: getCachedCategoriesList(),
+      q: q || "",
+      privacy,
+      category,
+    };
   }
 
   try {
     const data = await serverLoader();
     await cacheNotesList(data.notes);
+    cacheCategoriesList(data.categories);
     return data;
   } catch {
-    const offline = await getOfflineNotesList({ q, privacy, page, limit: 20 });
-    return { ...offline, q: q || "", privacy };
+    const offline = await getOfflineNotesList({ q, privacy, category, page, limit: 20 });
+    return {
+      ...offline,
+      categories: getCachedCategoriesList(),
+      q: q || "",
+      privacy,
+      category,
+    };
   }
 }
 
@@ -202,7 +226,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   useEffect(() => {
     void cacheNotesList(loaderData.notes);
-  }, [loaderData.notes]);
+    cacheCategoriesList(loaderData.categories);
+  }, [loaderData.notes, loaderData.categories]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data) {
@@ -220,6 +245,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   const [q, setQ] = useState(loaderData.q || "");
   const [privacy, setPrivacy] = useState(loaderData.privacy);
+  const [category, setCategory] = useState(loaderData.category || "all");
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+
+  useEffect(() => {
+    setCategory(loaderData.category || "all");
+  }, [loaderData.category]);
 
   useEffect(() => {
     if (q === loaderData.q) return;
@@ -241,6 +272,15 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     params.delete("page");
     submit(params, { replace: true });
   }, [privacy, submit, loaderData.privacy]);
+
+  useEffect(() => {
+    if (category === loaderData.category) return;
+    const params = new URLSearchParams(window.location.search);
+    if (category && category !== "all") params.set("category", category);
+    else params.delete("category");
+    params.delete("page");
+    submit(params, { replace: true });
+  }, [category, submit, loaderData.category]);
 
   const handlePageChange = (nextPage: number) => {
     const params = new URLSearchParams(window.location.search);
@@ -371,9 +411,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             onSearchClear={() => setQ("")}
             privacy={privacy}
             onPrivacyChange={setPrivacy}
+            categories={loaderData.categories}
+            category={category}
+            onCategoryChange={setCategory}
+            onManageCategories={() => setIsCategoryModalOpen(true)}
           />
         </NoteList>
       </div>
+
+      <CategoryManagerModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        categories={loaderData.categories}
+      />
 
       {!isSelectionMode && (
         <Link to="/new" className="fixed bottom-7 right-7 z-40 md:hidden">

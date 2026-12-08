@@ -4,11 +4,12 @@ import { redirect, useActionData, useNavigation } from "react-router";
 import { NoteEditorLayout } from "../components/NoteEditorLayout";
 import { useOffline } from "../components/OfflineProvider";
 import { notes } from "../drizzle/schema";
+import { getCategoriesList } from "../services/categories.server";
 import { getDB } from "../services/db.server";
 import { requireAuth } from "../services/session.server";
 import type { Route } from "./+types/note-edit";
 import { APP_CONFIG } from "~/config";
-import { cacheFullNote, getOfflineNote, saveOfflineUpdate } from "~/lib/offline-db";
+import { cacheCategoriesList, cacheFullNote, getCachedCategoriesList, getOfflineNote, saveOfflineUpdate } from "~/lib/offline-db";
 
 export function meta({ data }: Route.MetaArgs) {
     if (!data || !data.note) {
@@ -29,14 +30,17 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         throw new Response("Not Found", { status: 404 });
     }
 
-    const result = await db.select().from(notes).where(eq(notes.id, noteId));
+    const [result, categories] = await Promise.all([
+        db.select().from(notes).where(eq(notes.id, noteId)),
+        getCategoriesList(db),
+    ]);
     const note = result[0];
 
     if (!note) {
         throw new Response("Not Found", { status: 404 });
     }
 
-    return { note };
+    return { note, categories };
 }
 
 export async function clientLoader({
@@ -55,9 +59,11 @@ export async function clientLoader({
                 content: cached.content,
                 isPublic: cached.isPublic,
                 slug: cached.slug,
+                categoryId: cached.categoryId ?? null,
                 createdAt: cached.createdAt ? new Date(cached.createdAt) : null,
                 updatedAt: cached.updatedAt ? new Date(cached.updatedAt) : null,
             },
+            categories: getCachedCategoriesList(),
         };
     };
 
@@ -68,6 +74,7 @@ export async function clientLoader({
     try {
         const result = await serverLoader();
         await cacheFullNote(result.note);
+        cacheCategoriesList(result.categories);
         return result;
     } catch {
         return loadFromOffline();
@@ -88,6 +95,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const slug = (formData.get("slug") as string | null)?.trim() || "";
     const content = formData.get("content") as string;
     const isPublic = formData.get("isPublic") === "true";
+    const rawCategoryId = formData.get("categoryId") as string | null;
+    const parsedCatId = rawCategoryId ? parseInt(rawCategoryId, 10) : NaN;
+    const categoryId = !isNaN(parsedCatId) ? parsedCatId : null;
 
     if (!content) {
         return { errors: { content: "Content is required" } };
@@ -116,6 +126,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
                 slug: slug || null,
                 content,
                 isPublic,
+                categoryId,
                 updatedAt: new Date()
             })
             .where(eq(notes.id, noteId));
@@ -142,6 +153,9 @@ export async function clientAction({
         const slug = (formData.get("slug") as string | null)?.trim() || "";
         const content = (formData.get("content") as string) || "";
         const isPublic = formData.get("isPublic") === "true";
+        const rawCategoryId = formData.get("categoryId") as string | null;
+        const parsedCatId = rawCategoryId ? parseInt(rawCategoryId, 10) : NaN;
+        const categoryId = !isNaN(parsedCatId) ? parsedCatId : null;
 
         if (!content) {
             return { errors: { content: "Content is required" } };
@@ -150,7 +164,7 @@ export async function clientAction({
             return { errors: { slug: "Slug is required for public notes" } };
         }
 
-        await saveOfflineUpdate(params.id, { title, slug, content, isPublic });
+        await saveOfflineUpdate(params.id, { title, slug, content, isPublic, categoryId });
         return redirect(`/${params.id}`);
     };
 
@@ -166,7 +180,7 @@ export async function clientAction({
 }
 
 export default function EditNote({ loaderData }: Route.ComponentProps) {
-    const { note } = loaderData;
+    const { note, categories } = loaderData;
     const navigation = useNavigation();
     const actionData = useActionData<typeof action>();
     const isSubmitting = navigation.state === "submitting";
@@ -176,8 +190,9 @@ export default function EditNote({ loaderData }: Route.ComponentProps) {
         if (!String(note.id).startsWith("local-")) {
             void cacheFullNote(note);
         }
+        cacheCategoriesList(categories);
         void refreshPendingCount();
-    }, [note, refreshPendingCount]);
+    }, [note, categories, refreshPendingCount]);
 
     return (
         <NoteEditorLayout
@@ -191,6 +206,8 @@ export default function EditNote({ loaderData }: Route.ComponentProps) {
             initialSlug={note.slug || ""}
             initialContent={note.content}
             initialIsPublic={!!note.isPublic}
+            initialCategoryId={note.categoryId ? note.categoryId.toString() : ""}
+            categories={categories}
             errors={actionData?.errors}
         />
     );

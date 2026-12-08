@@ -9,6 +9,9 @@ export interface Note {
     excerpt: string;
     date: string;
     isPublic: boolean;
+    categoryId?: number | null;
+    categoryName?: string | null;
+    categoryColor?: string | null;
     pendingSync?: boolean;
 }
 
@@ -183,15 +186,30 @@ export const NoteCard = React.memo(function NoteCard({
                 {note.excerpt || "No additional text"}
             </p>
 
-            <div className="mt-auto flex items-center justify-between pt-4">
-                <div className="flex items-center gap-1.5">
-                    <span className={cn("text-xs font-medium px-2.5 py-1 rounded-lg tracking-wide", selected ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface-variant")}>
+            <div className="mt-auto flex items-center justify-between pt-4 gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                    <span className={cn("text-xs font-medium px-2.5 py-1 rounded-lg tracking-wide shrink-0", selected ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface-variant")}>
                         {formattedDate}
                     </span>
+                    {note.categoryName && (
+                        <span
+                            className={cn(
+                                "inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full truncate max-w-28",
+                                selected ? "bg-primary/15 text-on-secondary-container" : "bg-surface-container text-on-surface-variant"
+                            )}
+                            title={note.categoryName}
+                        >
+                            <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: note.categoryColor || "#005f02" }}
+                            />
+                            <span className="truncate">{note.categoryName}</span>
+                        </span>
+                    )}
                     {note.pendingSync && (
                         <span
                             title="Saved offline, waiting to sync"
-                            className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container"
+                            className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container shrink-0"
                         >
                             <CloudOff className="w-3 h-3" />
                             Sync

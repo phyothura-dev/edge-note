@@ -2,25 +2,30 @@ import { eq } from "drizzle-orm";
 import { useActionData, useNavigation } from "react-router";
 import { NoteEditorLayout } from "../components/NoteEditorLayout";
 import { notes } from "../drizzle/schema";
+import { getCategoriesList } from "../services/categories.server";
 import { getDB } from "../services/db.server";
 import { requireAuth } from "../services/session.server";
 import type { Route } from "./+types/new";
 import { redirect } from "react-router";
-import { saveOfflineCreate } from "~/lib/offline-db";
+import { cacheCategoriesList, getCachedCategoriesList, saveOfflineCreate } from "~/lib/offline-db";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
     await requireAuth(request, context.cloudflare.env);
-    return {};
+    const db = getDB(context.cloudflare.env);
+    const categories = await getCategoriesList(db);
+    return { categories };
 }
 
 export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-        return {};
+        return { categories: getCachedCategoriesList() };
     }
     try {
-        return await serverLoader();
+        const data = await serverLoader();
+        cacheCategoriesList(data.categories);
+        return data;
     } catch {
-        return {};
+        return { categories: getCachedCategoriesList() };
     }
 }
 
@@ -32,6 +37,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     const slug = (formData.get("slug") as string | null)?.trim() || "";
     const content = formData.get("content") as string;
     const isPublic = formData.get("isPublic") === "true";
+    const rawCategoryId = formData.get("categoryId") as string | null;
+    const parsedCatId = rawCategoryId ? parseInt(rawCategoryId, 10) : NaN;
+    const categoryId = !isNaN(parsedCatId) ? parsedCatId : null;
 
     if (!content) {
         return { errors: { content: "Content is required" } };
@@ -55,7 +63,8 @@ export async function action({ request, context }: Route.ActionArgs) {
             title,
             slug: slug || null,
             content,
-            isPublic: isPublic
+            isPublic: isPublic,
+            categoryId,
         }).returning({ id: notes.id });
 
         const newNote = result[0];
@@ -81,6 +90,9 @@ export async function clientAction({
         const slug = (formData.get("slug") as string | null)?.trim() || "";
         const content = (formData.get("content") as string) || "";
         const isPublic = formData.get("isPublic") === "true";
+        const rawCategoryId = formData.get("categoryId") as string | null;
+        const parsedCatId = rawCategoryId ? parseInt(rawCategoryId, 10) : NaN;
+        const categoryId = !isNaN(parsedCatId) ? parsedCatId : null;
 
         if (!content) {
             return { errors: { content: "Content is required" } };
@@ -89,7 +101,7 @@ export async function clientAction({
             return { errors: { slug: "Slug is required for public notes" } };
         }
 
-        const created = await saveOfflineCreate({ title, slug, content, isPublic });
+        const created = await saveOfflineCreate({ title, slug, content, isPublic, categoryId });
         return redirect(`/${created.id}`);
     };
 
@@ -104,7 +116,7 @@ export async function clientAction({
     }
 }
 
-export default function NewNote() {
+export default function NewNote({ loaderData }: Route.ComponentProps) {
     const navigation = useNavigation();
     const actionData = useActionData<typeof action>();
     const isSubmitting = navigation.state === "submitting";
@@ -116,6 +128,7 @@ export default function NewNote() {
             formId="new-note-form"
             draftKey="new"
             isSubmitting={isSubmitting}
+            categories={loaderData.categories}
             errors={actionData?.errors}
         />
     );

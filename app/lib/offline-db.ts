@@ -6,6 +6,9 @@ export interface OfflineNote {
     date: string;
     slug: string | null;
     isPublic: boolean;
+    categoryId?: number | null;
+    categoryName?: string | null;
+    categoryColor?: string | null;
     createdAt?: string;
     updatedAt?: string;
     pendingSync?: boolean;
@@ -20,8 +23,36 @@ export interface SyncQueueItem {
         slug: string;
         content: string;
         isPublic: boolean;
+        categoryId?: number | null;
     };
     createdAt: number;
+}
+
+export interface CachedCategory {
+    id: number;
+    name: string;
+    color: string;
+}
+
+const CATEGORIES_STORAGE_KEY = "edge-note-categories";
+
+export function cacheCategoriesList(cats: CachedCategory[]): void {
+    if (typeof window === "undefined") return;
+    try {
+        localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(cats));
+    } catch {
+        // Ignore
+    }
+}
+
+export function getCachedCategoriesList(): CachedCategory[] {
+    if (typeof window === "undefined") return [];
+    try {
+        const raw = localStorage.getItem(CATEGORIES_STORAGE_KEY);
+        return raw ? (JSON.parse(raw) as CachedCategory[]) : [];
+    } catch {
+        return [];
+    }
 }
 
 const DB_NAME = "edge-note-offline";
@@ -65,6 +96,9 @@ export async function cacheNotesList(
         date: string;
         slug?: string | null;
         isPublic: boolean;
+        categoryId?: number | null;
+        categoryName?: string | null;
+        categoryColor?: string | null;
     }>
 ): Promise<void> {
     if (typeof indexedDB === "undefined") return;
@@ -94,6 +128,9 @@ export async function cacheNotesList(
                                 date: n.date,
                                 slug: n.slug ?? existing?.slug ?? null,
                                 isPublic: !!n.isPublic,
+                                categoryId: n.categoryId ?? null,
+                                categoryName: n.categoryName ?? null,
+                                categoryColor: n.categoryColor ?? null,
                                 createdAt: existing?.createdAt ?? n.date,
                                 updatedAt: existing?.updatedAt ?? n.date,
                                 pendingSync: false,
@@ -116,6 +153,9 @@ export async function cacheFullNote(note: {
     content: string;
     slug: string | null;
     isPublic: boolean | null;
+    categoryId?: number | null;
+    categoryName?: string | null;
+    categoryColor?: string | null;
     createdAt?: Date | string | null;
     updatedAt?: Date | string | null;
 }): Promise<void> {
@@ -141,6 +181,9 @@ export async function cacheFullNote(note: {
             date: createdIso,
             slug: note.slug ?? null,
             isPublic: !!note.isPublic,
+            categoryId: note.categoryId ?? null,
+            categoryName: note.categoryName ?? null,
+            categoryColor: note.categoryColor ?? null,
             createdAt: createdIso,
             updatedAt: updatedIso,
             pendingSync: false,
@@ -155,11 +198,13 @@ export async function cacheFullNote(note: {
 export async function getOfflineNotesList({
     q,
     privacy,
+    category,
     page = 1,
     limit = 20,
 }: {
     q?: string | null;
     privacy?: string | null;
+    category?: string | null;
     page?: number;
     limit?: number;
 }) {
@@ -190,6 +235,15 @@ export async function getOfflineNotesList({
         filtered = filtered.filter((n) => n.isPublic);
     } else if (privacy === "private") {
         filtered = filtered.filter((n) => !n.isPublic);
+    }
+
+    if (category === "uncategorized") {
+        filtered = filtered.filter((n) => !n.categoryId);
+    } else if (category && category !== "all") {
+        const parsedCatId = parseInt(category, 10);
+        if (!isNaN(parsedCatId)) {
+            filtered = filtered.filter((n) => n.categoryId === parsedCatId);
+        }
     }
 
     filtered.sort(
@@ -232,10 +286,15 @@ export async function saveOfflineCreate(payload: {
     slug: string;
     content: string;
     isPublic: boolean;
+    categoryId?: number | null;
 }): Promise<OfflineNote> {
     const db = await openDB();
     const now = new Date().toISOString();
     const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const cats = getCachedCategoriesList();
+    const matchedCat = payload.categoryId
+        ? cats.find((c) => c.id === payload.categoryId)
+        : undefined;
 
     const noteRecord: OfflineNote = {
         id: localId,
@@ -245,6 +304,9 @@ export async function saveOfflineCreate(payload: {
         date: now,
         slug: payload.slug || null,
         isPublic: payload.isPublic,
+        categoryId: payload.categoryId ?? null,
+        categoryName: matchedCat?.name ?? null,
+        categoryColor: matchedCat?.color ?? null,
         createdAt: now,
         updatedAt: now,
         pendingSync: true,
@@ -276,11 +338,16 @@ export async function saveOfflineUpdate(
         slug: string;
         content: string;
         isPublic: boolean;
+        categoryId?: number | null;
     }
 ): Promise<void> {
     const db = await openDB();
     const existing = await getOfflineNote(noteId);
     const now = new Date().toISOString();
+    const cats = getCachedCategoriesList();
+    const matchedCat = payload.categoryId
+        ? cats.find((c) => c.id === payload.categoryId)
+        : undefined;
 
     const updatedNote: OfflineNote = {
         id: noteId,
@@ -290,6 +357,9 @@ export async function saveOfflineUpdate(
         date: existing?.date ?? now,
         slug: payload.slug || null,
         isPublic: payload.isPublic,
+        categoryId: payload.categoryId ?? null,
+        categoryName: matchedCat?.name ?? null,
+        categoryColor: matchedCat?.color ?? null,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
         pendingSync: true,
