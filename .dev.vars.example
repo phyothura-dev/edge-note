@@ -1,3 +1,4 @@
 AUTH_USERNAME=admin
 AUTH_PASSWORD=password
 SESSION_SECRET=super-secret-32-char-random-string-12345
+MCP_API_KEY=replace-with-secure-mcp-bearer-token

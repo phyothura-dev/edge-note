@@ -1,4 +1,5 @@
 import { createRequestHandler } from "react-router";
+import { handleMcpRequest } from "../app/services/mcp.server";
 
 declare module "react-router" {
   export interface AppLoadContext {
@@ -16,6 +17,11 @@ const requestHandler = createRequestHandler(
 
 export default {
   async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === "/mcp") {
+      return handleMcpRequest(request, env);
+    }
+
     return requestHandler(request, {
       cloudflare: { env, ctx },
     });
