@@ -1,4 +1,4 @@
-import { Trash2, X } from "lucide-react";
+import { Download, Loader2, Trash2, X } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/Button";
 
@@ -8,6 +8,8 @@ interface SelectionToolbarProps {
     onClear: () => void;
     onSelectAll: () => void;
     onDelete: () => void;
+    onExport?: () => void;
+    isExporting?: boolean;
 }
 
 export function SelectionToolbar({
@@ -15,7 +17,9 @@ export function SelectionToolbar({
     selectedCount,
     onClear,
     onSelectAll,
-    onDelete
+    onDelete,
+    onExport,
+    isExporting = false,
 }: SelectionToolbarProps) {
     return (
         <div className={cn(
@@ -48,6 +52,16 @@ export function SelectionToolbar({
                     >
                         Select All
                     </Button>
+                    {onExport && (
+                        <Button
+                            tabIndex={isVisible ? 0 : -1}
+                            variant="icon"
+                            onClick={onExport}
+                            disabled={selectedCount === 0 || isExporting}
+                            title="Export selected as Markdown"
+                            icon={isExporting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+                        />
+                    )}
                     <Button
                         tabIndex={isVisible ? 0 : -1}
                         variant="icon"

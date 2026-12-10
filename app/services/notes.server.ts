@@ -1,5 +1,6 @@
 import { and, count, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { categories, notes } from "../drizzle/schema";
+import { formatMarkdownExcerpt } from "../lib/markdown";
 
 export async function getNotesList(
   db: any,
@@ -27,7 +28,7 @@ export async function getNotesList(
       categoryId: notes.categoryId,
       categoryName: categories.name,
       categoryColor: categories.color,
-      excerpt: sql<string>`SUBSTR(${notes.content}, 1, 200)`,
+      excerpt: sql<string>`SUBSTR(${notes.content}, 1, 500)`,
     })
     .from(notes)
     .leftJoin(categories, eq(notes.categoryId, categories.id))
@@ -80,7 +81,7 @@ export async function getNotesList(
   const formattedNotes = resultNotes.map((n: any) => ({
     id: n.id,
     title: n.title || "Untitled",
-    excerpt: n.excerpt?.replace(/[#*`]/g, "") || "",
+    excerpt: formatMarkdownExcerpt(n.excerpt || "", 200),
     date: n.createdAt
       ? new Date(n.createdAt).toISOString()
       : new Date().toISOString(),

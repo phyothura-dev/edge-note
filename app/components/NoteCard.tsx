@@ -201,7 +201,7 @@ export const NoteCard = React.memo(function NoteCard({
             </div>
 
             <p className={cn(
-                "text-base leading-relaxed grow font-normal",
+                "text-sm leading-relaxed grow font-normal",
                 note.categoryName ? "line-clamp-3" : "line-clamp-4",
                 selected ? "text-on-secondary-container/80" : "text-on-surface-variant"
             )}>

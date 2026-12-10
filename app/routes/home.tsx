@@ -20,10 +20,12 @@ import {
   cacheCategoriesList,
   cacheNotesList,
   getCachedCategoriesList,
+  getOfflineNote,
   getOfflineNotesList,
   saveOfflineCreate,
   saveOfflineDelete,
 } from "~/lib/offline-db";
+import { buildMarkdownFilename, downloadTextFile } from "~/lib/markdown";
 import { getCategoriesList } from "../services/categories.server";
 import { CategoryManagerModal } from "../components/CategoryManagerModal";
 import { useOffline } from "../components/OfflineProvider";
@@ -247,6 +249,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const [privacy, setPrivacy] = useState(loaderData.privacy);
   const [category, setCategory] = useState(loaderData.category || "all");
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     setCategory(loaderData.category || "all");
@@ -355,6 +358,74 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     }
   }, [searchParams, showSnackbar, setSearchParams]);
 
+  const handleExportSelected = async () => {
+    if (selectedIds.size === 0 || isExporting) return;
+    setIsExporting(true);
+    try {
+      const ids = Array.from(selectedIds);
+      const localIds = ids.filter((id) => id.startsWith("local-"));
+      const serverIds = ids.filter((id) => !id.startsWith("local-"));
+
+      const exported: Array<{ title: string | null; slug: string | null; content: string }> = [];
+
+      for (const id of localIds) {
+        const cached = await getOfflineNote(id);
+        if (cached?.content !== undefined) {
+          exported.push({ title: cached.title, slug: cached.slug, content: cached.content });
+        }
+      }
+
+      if (serverIds.length > 0) {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          for (const id of serverIds) {
+            const cached = await getOfflineNote(id);
+            if (cached?.content !== undefined) {
+              exported.push({ title: cached.title, slug: cached.slug, content: cached.content });
+            }
+          }
+        } else {
+          const formData = new FormData();
+          formData.append("intent", "export_batch");
+          serverIds.forEach((id) => formData.append("id", id));
+          const res = await fetch("/api-notes", { method: "POST", body: formData });
+          if (res.ok) {
+            const payload = (await res.json()) as {
+              notes?: Array<{ title: string | null; slug: string | null; content: string }>;
+            };
+            if (payload.notes) {
+              exported.push(...payload.notes);
+            }
+          }
+        }
+      }
+
+      if (exported.length === 0) {
+        showSnackbar("No note content available to export");
+        return;
+      }
+
+      if (exported.length === 1) {
+        const note = exported[0];
+        const filename = buildMarkdownFilename(note.title, note.slug);
+        downloadTextFile(filename, note.content);
+        showSnackbar(`Exported ${filename}`);
+      } else {
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const filename = `edge-notes-export-${dateTag}.md`;
+        const combined = exported
+          .map((n) => `# ${n.title || "Untitled"}\n\n${n.content}`)
+          .join("\n\n---\n\n");
+        downloadTextFile(filename, combined);
+        showSnackbar(`Exported ${exported.length} notes to ${filename}`);
+      }
+      clearSelection();
+    } catch {
+      showSnackbar("Failed to export selected notes");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleDelete = () => {
     showModal({
       title: `Delete ${selectedIds.size} notes?`,
@@ -390,6 +461,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           selectedCount={selectedIds.size}
           onClear={clearSelection}
           onSelectAll={selectAll}
+          onExport={handleExportSelected}
+          isExporting={isExporting}
           onDelete={handleDelete}
         />
       </div>

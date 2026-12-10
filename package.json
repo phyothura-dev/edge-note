@@ -14,6 +14,7 @@
 		"db:seed:remote": "tsx scripts/seed.ts && wrangler d1 execute edge-note-db --remote --file=./seed.sql"
 	},
 	"dependencies": {
+		"@cfworker/json-schema": "^4.1.8",
 		"@codemirror/view": "^6.39.13",
 		"@modelcontextprotocol/sdk": "^1.32.2",
 		"clsx": "^2.1.1",

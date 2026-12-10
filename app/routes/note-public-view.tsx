@@ -6,9 +6,10 @@ import { AppBar } from "../components/ui/AppBar";
 import { notes } from "../drizzle/schema";
 import { getDB } from "../services/db.server";
 import { Button } from "../components/ui/Button";
-import { FileText } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import type { Route } from "./+types/note-public-view";
 import { APP_CONFIG } from "~/config";
+import { buildMarkdownFilename, downloadTextFile } from "~/lib/markdown";
 
 export function meta({ data }: Route.MetaArgs) {
     if (!data || !data.note) {
@@ -75,6 +76,14 @@ export default function NotePublicView({ loaderData }: Route.ComponentProps) {
                                 <span className="hidden md:inline">Raw</span>
                             </Button>
                         )}
+                        <Button
+                            variant="tonal"
+                            icon={<Download className="w-4 h-4" />}
+                            title="Export as Markdown (.md)"
+                            onClick={() => downloadTextFile(buildMarkdownFilename(note.title, note.slug), note.content)}
+                        >
+                            <span className="hidden md:inline">Export</span>
+                        </Button>
                         <WidthToggle defaultWidth="standard" />
                         <ThemeToggle />
                     </div>

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { ArrowLeft, Copy, ExternalLink, Globe, Lock, MoreVertical, Pen, Trash2, FileText } from "lucide-react";
+import { ArrowLeft, Copy, Download, ExternalLink, Globe, Lock, MoreVertical, Pen, Trash2, FileText } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { data, Link, redirect, useSubmit } from "react-router";
 import { NotePublicViewer } from "../components/NotePublicViewer";
@@ -20,6 +20,7 @@ import type { Route } from "./+types/note-view";
 import { formatDate } from "~/lib/date";
 import { APP_CONFIG } from "~/config";
 import { cacheFullNote, getOfflineNote, saveOfflineDelete } from "~/lib/offline-db";
+import { buildMarkdownFilename, downloadTextFile } from "~/lib/markdown";
 
 export function meta({ data }: Route.MetaArgs) {
     if (!data || !data.note) {
@@ -177,6 +178,12 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
         window.open(publicUrl, '_blank');
     }
 
+    const handleExport = () => {
+        const filename = buildMarkdownFilename(note.title, note.slug);
+        downloadTextFile(filename, note.content);
+        showSnackbar(`Exported ${filename}`);
+    };
+
     return (
         <div className="min-h-screen flex flex-col">
             <AppBar
@@ -225,6 +232,15 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                             <Link to={`/${note.id}/edit`} viewTransition tabIndex={-1}>
                                 <Button variant="filled" icon={<Pen className="w-4 h-4" />}>Edit</Button>
                             </Link>
+                            <Button
+                                variant="tonal"
+                                size="md"
+                                icon={<Download className="w-4 h-4" />}
+                                title="Export as Markdown (.md)"
+                                onClick={handleExport}
+                            >
+                                Export
+                            </Button>
                             <Button variant="tonal" size="md" onClick={handleDelete}>Delete</Button>
                         </div>
 
@@ -255,6 +271,9 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                                         <div className="h-px bg-outline-variant/30 my-1 mx-2" />
                                     </>
                                 )}
+                                <DropdownItem onClick={handleExport}>
+                                    <Download className="w-4 h-4 mr-2" /> Export (.md)
+                                </DropdownItem>
                                 <DropdownItem onClick={handleDelete}>
                                     <Trash2 className="w-4 h-4 mr-2" /> Delete
                                 </DropdownItem>

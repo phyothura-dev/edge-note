@@ -1,3 +1,5 @@
+import { formatMarkdownExcerpt } from "./markdown";
+
 export interface OfflineNote {
     id: string;
     title: string;
@@ -85,7 +87,7 @@ function openDB(): Promise<IDBDatabase> {
 }
 
 function makeExcerpt(content: string): string {
-    return content.slice(0, 200).replace(/[#*`]/g, "");
+    return formatMarkdownExcerpt(content, 200);
 }
 
 export async function cacheNotesList(
