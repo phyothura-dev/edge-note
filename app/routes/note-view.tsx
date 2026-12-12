@@ -254,9 +254,9 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                 endAction={
                     <div className="flex items-center gap-2">
                         {/* Desktop Actions */}
-                        <div className="hidden md:flex items-center gap-2">
+                        <div className="hidden md:flex items-center gap-1.5 lg:gap-2">
                             {!isTrashed && note.slug && (
-                                <ButtonGroup className="mr-2">
+                                <ButtonGroup className="mr-1 lg:mr-2">
                                     {note.isPublic && (
                                         <>
                                             <Button
@@ -264,14 +264,14 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                                                 icon={<Copy className="w-4 h-4" />}
                                                 title="Copy shareable link"
                                                 onClick={handleCopyLink}
-                                                className="px-6!"
+                                                className="px-3! lg:px-5!"
                                             />
                                             <Button
                                                 variant="icon"
                                                 icon={<ExternalLink className="w-4 h-4" />}
                                                 title="Open shareable link"
                                                 onClick={handleOpenLink}
-                                                className="px-6!"
+                                                className="px-3! lg:px-5!"
                                             />
                                         </>
                                     )}
@@ -280,7 +280,7 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                                         icon={<FileText className="w-4 h-4" />}
                                         title="View Raw"
                                         onClick={() => window.open(`/raw/s/${note.slug}`, '_blank')}
-                                        className="px-6!"
+                                        className="px-3! lg:px-5!"
                                     />
                                 </ButtonGroup>
                             )}
@@ -315,9 +315,17 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                                         title="Export as Markdown (.md)"
                                         onClick={handleExport}
                                     >
-                                        Export
+                                        <span className="hidden lg:inline">Export</span>
                                     </Button>
-                                    <Button variant="tonal" size="md" onClick={handleDelete}>Trash</Button>
+                                    <Button
+                                        variant="tonal"
+                                        size="md"
+                                        icon={<Trash2 className="w-4 h-4 lg:hidden" />}
+                                        title="Move to Trash"
+                                        onClick={handleDelete}
+                                    >
+                                        <span className="hidden lg:inline">Trash</span>
+                                    </Button>
                                 </>
                             )}
                         </div>

@@ -1,7 +1,6 @@
 import { ArrowLeft, FileUp, Loader2, RotateCcw, Save } from "lucide-react";
-import { MdEditor } from "md-editor-rt";
 import "md-editor-rt/lib/style.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Form, Link, useNavigation, useSubmit } from "react-router";
 import { useContentWidth } from "../hooks/useContentWidth";
 import { type NoteDraftData, useNoteDraft } from "../hooks/useNoteDraft";
@@ -14,6 +13,29 @@ import { WidthToggle } from "./WidthToggle";
 import { AppBar } from "./ui/AppBar";
 import { Button } from "./ui/Button";
 import { useUI } from "./ui/UIProvider";
+
+let editorConfigured = false;
+const LazyMdEditor = lazy(async () => {
+    const [{ MdEditor, config }, { lineNumbers }] = await Promise.all([
+        import("md-editor-rt"),
+        import("@codemirror/view"),
+    ]);
+    if (!editorConfigured) {
+        editorConfigured = true;
+        config({
+            codeMirrorExtensions(extensions) {
+                return [
+                    ...extensions,
+                    {
+                        type: "lineNumbers",
+                        extension: lineNumbers(),
+                    },
+                ];
+            },
+        });
+    }
+    return { default: MdEditor };
+});
 
 interface NoteEditorLayoutProps {
     title: string;
@@ -55,6 +77,7 @@ export function NoteEditorLayout({
     const [isPublic, setIsPublic] = useState(initialIsPublic);
     const [categoryId, setCategoryId] = useState(initialCategoryId);
     const [isPreviewEnabled, setIsPreviewEnabled] = useState(true);
+    const [isMounted, setIsMounted] = useState(false);
     const resolvedTheme = useResolvedTheme();
     const { maxWidthClass } = useContentWidth("wide");
     const submit = useSubmit();
@@ -167,6 +190,7 @@ export function NoteEditorLayout({
     };
 
     useEffect(() => {
+        setIsMounted(true);
         const checkMobile = () => {
             setIsPreviewEnabled(window.innerWidth >= 768);
         };
@@ -271,22 +295,38 @@ export function NoteEditorLayout({
                             "flex-1 min-h-0 transition-all rounded-2xl overflow-hidden ring-1",
                             errors?.content ? "ring-error" : "ring-outline"
                         )}>
-                            <MdEditor
-                                key={`editor-${resolvedTheme}-${isPreviewEnabled}`}
-                                value={content}
-                                onChange={setContent}
-                                theme={resolvedTheme}
-                                language="en-US"
-                                className="h-full! bg-background! prose"
-                                preview={isPreviewEnabled}
-                                noPrettier={false}
-                                noUploadImg={true}
-                                inputBoxWidth="60%"
-                                toolbarsExclude={['github']}
-                                codeTheme="github"
-                                previewTheme="github"
-                                onSave={handleSave}
-                            />
+                            {isMounted ? (
+                                <Suspense
+                                    fallback={
+                                        <div className="h-full w-full flex items-center justify-center bg-background text-on-surface-variant text-sm gap-2">
+                                            <Loader2 className="w-4 h-4 animate-spin" />
+                                            <span>Loading editor...</span>
+                                        </div>
+                                    }
+                                >
+                                    <LazyMdEditor
+                                        key={`editor-${resolvedTheme}-${isPreviewEnabled}`}
+                                        value={content}
+                                        onChange={setContent}
+                                        theme={resolvedTheme}
+                                        language="en-US"
+                                        className="h-full! bg-background! prose"
+                                        preview={isPreviewEnabled}
+                                        noPrettier={false}
+                                        noUploadImg={true}
+                                        inputBoxWidth="60%"
+                                        toolbarsExclude={['github']}
+                                        codeTheme="github"
+                                        previewTheme="github"
+                                        onSave={handleSave}
+                                    />
+                                </Suspense>
+                            ) : (
+                                <div className="h-full w-full flex items-center justify-center bg-background text-on-surface-variant text-sm gap-2">
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                    <span>Loading editor...</span>
+                                </div>
+                            )}
                         </div>
                         {errors?.content && (
                             <p className="mt-2 text-xs text-error ml-4 animate-in fade-in slide-in-from-top-1 duration-200">

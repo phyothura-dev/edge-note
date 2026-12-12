@@ -2,6 +2,7 @@ import { List, X } from "lucide-react";
 import { MdCatalog, MdPreview } from "md-editor-rt";
 import "md-editor-rt/lib/preview.css";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useContentWidth } from "../hooks/useContentWidth";
 import { useResolvedTheme } from "../hooks/useResolvedTheme";
 import { cn } from "../lib/utils";
@@ -54,7 +55,12 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
             <aside className="hidden lg:block items-center w-72 shrink-0 sticky top-24 h-[calc(100vh-8rem)] overflow-y-auto custom-scrollbar">
                 <div className="text-xs font-bold text-primary uppercase tracking-widest mb-4 px-2">Table of Contents</div>
                 <div className="rounded-2xl p-4 w-full">
-                    <MdCatalog editorId="preview-only" scrollElement={scrollElement} theme={resolvedTheme} />
+                    <MdCatalog
+                        editorId="preview-only"
+                        scrollElement={scrollElement}
+                        scrollElementOffsetTop={80}
+                        theme={resolvedTheme}
+                    />
                 </div>
             </aside>
 
@@ -71,9 +77,9 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
                 </button>
             )}
 
-            {/* Mobile/Tablet TOC Bottom Sheet */}
-            {isTocOpen && (
-                <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end">
+            {/* Mobile/Tablet TOC Bottom Sheet (Portal + z-[9999] above md-editor code headers) */}
+            {isTocOpen && typeof document !== "undefined" && createPortal(
+                <div className="lg:hidden fixed inset-0 z-[9999] flex flex-col justify-end">
                     <div
                         className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
                         onClick={() => setIsTocOpen(false)}
@@ -99,12 +105,14 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
                             <MdCatalog
                                 editorId="preview-only"
                                 scrollElement={scrollElement}
+                                scrollElementOffsetTop={80}
                                 theme={resolvedTheme}
                                 onClick={() => setIsTocOpen(false)}
                             />
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </div>
     );

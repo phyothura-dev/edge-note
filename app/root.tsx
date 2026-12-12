@@ -10,7 +10,6 @@ import {
 import type { Route } from "./+types/root";
 import "./app.css";
 import { config, XSSPlugin } from "md-editor-rt";
-import { lineNumbers } from '@codemirror/view';
 
 config({
   markdownItPlugins(plugins) {
@@ -23,15 +22,6 @@ config({
       }
     ];
   },
-  codeMirrorExtensions(extensions, _options) {
-    return [
-      ...extensions,
-      {
-        type: 'lineNumbers',
-        extension: lineNumbers()
-      }
-    ];
-  }
 });
 
 export const links: Route.LinksFunction = () => [

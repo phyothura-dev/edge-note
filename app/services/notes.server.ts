@@ -5,6 +5,17 @@ import type { AppDB } from "./db.server";
 
 export type NoteSortOption = "created" | "updated" | "title";
 
+function buildFtsQuery(raw: string): string {
+  const tokens = raw
+    .trim()
+    .split(/\s+/)
+    .map((t) => t.replace(/["'*^()[\]{}:]/g, "").trim())
+    .filter(Boolean);
+
+  if (tokens.length === 0) return "";
+  return tokens.map((t) => `"${t}"*`).join(" ");
+}
+
 export async function getTrashCount(db: AppDB): Promise<number> {
   const res = await db
     .select({ value: count() })
@@ -59,13 +70,20 @@ export async function getNotesList(
   ];
 
   if (q) {
-    conditions.push(
-      or(
-        like(notes.title, `%${q}%`),
-        like(notes.content, `%${q}%`),
-        like(notes.slug, `%${q}%`)
-      )!
-    );
+    const ftsQuery = buildFtsQuery(q);
+    if (ftsQuery) {
+      conditions.push(
+        sql`${notes.id} IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ${ftsQuery})`
+      );
+    } else {
+      conditions.push(
+        or(
+          like(notes.title, `%${q}%`),
+          like(notes.content, `%${q}%`),
+          like(notes.slug, `%${q}%`)
+        )!
+      );
+    }
   }
 
   if (privacy === "public") {
