@@ -65,10 +65,9 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
                     onClick={() => setIsTocOpen(true)}
                     aria-label="Open Table of Contents"
                     title="Table of Contents"
-                    className="lg:hidden fixed bottom-6 right-6 z-40 h-14 px-4 rounded-2xl bg-primary-container text-on-primary-container shadow-lg flex items-center gap-2 font-semibold text-sm active:scale-95 transition-transform cursor-pointer"
+                    className="lg:hidden fixed bottom-6 right-6 z-40 h-14 w-14 rounded-2xl bg-primary-container text-on-primary-container shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                 >
-                    <List className="w-5 h-5" />
-                    <span>TOC</span>
+                    <List className="w-6 h-6" />
                 </button>
             )}
 
