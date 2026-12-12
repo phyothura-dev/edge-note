@@ -17,6 +17,26 @@ interface UseNoteDraftOptions {
 }
 
 const DRAFT_PREFIX = "edge-note-draft:";
+const DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+
+function pruneExpiredDrafts() {
+    if (typeof window === "undefined") return;
+    try {
+        const now = Date.now();
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (!key || !key.startsWith(DRAFT_PREFIX)) continue;
+            const raw = localStorage.getItem(key);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw) as { savedAt?: number };
+            if (parsed?.savedAt && now - parsed.savedAt > DRAFT_MAX_AGE_MS) {
+                localStorage.removeItem(key);
+            }
+        }
+    } catch {
+        // Ignore storage errors
+    }
+}
 
 function isSameDraft(a: NoteDraftData, b: NoteDraftData): boolean {
     return (
@@ -52,6 +72,8 @@ export function useNoteDraft({
     // Restore draft on mount (client-side only)
     useEffect(() => {
         if (typeof window === "undefined") return;
+
+        pruneExpiredDrafts();
 
         try {
             const raw = localStorage.getItem(storageKey);

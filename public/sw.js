@@ -1,5 +1,14 @@
 const STATIC_CACHE = "edge-note-static-v1";
 const PAGES_CACHE = "edge-note-pages-v1";
+const MAX_PAGE_CACHE_ENTRIES = 50;
+
+async function trimPageCache() {
+  const cache = await caches.open(PAGES_CACHE);
+  const keys = await cache.keys();
+  if (keys.length <= MAX_PAGE_CACHE_ENTRIES) return;
+  const excess = keys.length - MAX_PAGE_CACHE_ENTRIES;
+  await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)));
+}
 
 const PRECACHE_URLS = [
   "/favicon.svg",
@@ -97,7 +106,7 @@ self.addEventListener("fetch", (event) => {
             !response.url.includes("/login")
           ) {
             const copy = response.clone();
-            caches.open(PAGES_CACHE).then((cache) => cache.put(request, copy));
+            caches.open(PAGES_CACHE).then((cache) => cache.put(request, copy).then(() => trimPageCache()));
           }
           return response;
         })

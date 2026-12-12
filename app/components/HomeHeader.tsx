@@ -1,8 +1,8 @@
-import { ArrowUpDown, Check, ChevronDown, Download, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, SlidersHorizontal, Tag, Trash2, WifiOff } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, Download, Eraser, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, SlidersHorizontal, Tag, Trash2, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Form, Link } from "react-router";
 import { cn } from "~/lib/utils";
-import { clearOfflineStore } from "~/lib/offline-db";
+import { clearOfflineStore, clearSafeOfflineCache } from "~/lib/offline-db";
 import { APP_CONFIG } from "~/config";
 import type { CategoryItem } from "../services/categories.server";
 import { useOffline } from "./OfflineProvider";
@@ -11,6 +11,7 @@ import { AppBar } from "./ui/AppBar";
 import { Button } from "./ui/Button";
 import { SearchBar } from "./ui/Input";
 import { SegmentedButton } from "./ui/SegmentedButton";
+import { useUI } from "./ui/UIProvider";
 
 interface HomeHeaderProps {
     isVisible: boolean;
@@ -33,6 +34,15 @@ export function HomeHeader({
 }: HomeHeaderProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { isOnline, pendingCount, isSyncing, canInstall, promptInstall, syncNow } = useOffline();
+    const { showSnackbar } = useUI();
+
+    const handleClearCache = async () => {
+        await clearSafeOfflineCache();
+        if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: "CLEAR_CACHE" });
+        }
+        showSnackbar("Offline cache cleared");
+    };
 
     const handleLogoutSubmit = () => {
         void clearOfflineStore();
@@ -152,6 +162,13 @@ export function HomeHeader({
                                 icon={<Download className="w-5 h-5" />}
                             />
                         )}
+                        <Button
+                            type="button"
+                            variant="icon"
+                            onClick={() => void handleClearCache()}
+                            title="Clear offline cache"
+                            icon={<Eraser className="w-5 h-5" />}
+                        />
                         <ThemeToggle />
                         <Form action="/logout" method="post" onSubmit={handleLogoutSubmit}>
                             <Button variant="icon" icon={<LogOut className="w-5 h-5" />} title="Logout" />

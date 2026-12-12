@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, like, lt, or, sql } from "drizzle-orm";
 import { categories, notes } from "../drizzle/schema";
 import { formatMarkdownExcerpt } from "../lib/markdown";
 import type { AppDB } from "./db.server";
@@ -22,6 +22,18 @@ export async function getTrashCount(db: AppDB): Promise<number> {
     .from(notes)
     .where(isNotNull(notes.deletedAt));
   return res[0]?.value || 0;
+}
+
+const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Permanently deletes notes that have been in Trash for more than 30 days.
+ */
+export async function purgeExpiredTrash(db: AppDB): Promise<void> {
+  const cutoff = new Date(Date.now() - TRASH_RETENTION_MS);
+  await db
+    .delete(notes)
+    .where(and(isNotNull(notes.deletedAt), lt(notes.deletedAt, cutoff)));
 }
 
 export async function getNotesList(

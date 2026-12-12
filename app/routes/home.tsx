@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { Plus, Trash2 } from "lucide-react";
-import { getNotesList, getTrashCount } from "../services/notes.server";
+import { getNotesList, getTrashCount, purgeExpiredTrash } from "../services/notes.server";
 import { useEffect, useRef, useState } from "react";
 import { redirect, useActionData, useFetcher, useSearchParams, useSubmit } from "react-router";
 import { HomeHeader } from "../components/HomeHeader";
@@ -51,6 +51,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
   const limit = 20;
   const offset = (page - 1) * limit;
+
+  if (isTrashView) {
+    await purgeExpiredTrash(db);
+  } else {
+    context.cloudflare.ctx.waitUntil(purgeExpiredTrash(db));
+  }
 
   const [notesResult, categoriesList, trashCount] = await Promise.all([
     getNotesList(db, { q, privacy, category, sort, trashed: isTrashView, offset, limit }),

@@ -14,6 +14,7 @@ export interface OfflineNote {
     categoryColor?: string | null;
     createdAt?: string;
     updatedAt?: string;
+    lastAccessedAt?: number;
     pendingSync?: boolean;
 }
 
@@ -62,6 +63,7 @@ const DB_NAME = "edge-note-offline";
 const DB_VERSION = 1;
 const NOTES_STORE = "notes";
 const QUEUE_STORE = "syncQueue";
+const MAX_CACHED_FULL_NOTES = 80;
 
 function openDB(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
@@ -216,12 +218,44 @@ export async function cacheFullNote(note: {
             categoryColor: note.categoryColor ?? null,
             createdAt: createdIso,
             updatedAt: updatedIso,
+            lastAccessedAt: Date.now(),
             pendingSync: false,
         };
 
         store.put(record);
+        await new Promise<void>((resolve) => {
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        });
+        await evictOldFullNotes(MAX_CACHED_FULL_NOTES);
     } catch {
         // Ignore IndexedDB errors
+    }
+}
+
+async function evictOldFullNotes(maxFullNotes: number): Promise<void> {
+    try {
+        const db = await openDB();
+        const tx = db.transaction(NOTES_STORE, "readwrite");
+        const store = tx.objectStore(NOTES_STORE);
+        const allNotes = await new Promise<OfflineNote[]>((resolve) => {
+            const req = store.getAll();
+            req.onsuccess = () => resolve((req.result as OfflineNote[]) || []);
+            req.onerror = () => resolve([]);
+        });
+
+        const withContent = allNotes
+            .filter((n) => n.content !== undefined && !n.pendingSync)
+            .sort((a, b) => (b.lastAccessedAt ?? 0) - (a.lastAccessedAt ?? 0));
+
+        if (withContent.length <= maxFullNotes) return;
+
+        for (const oldNote of withContent.slice(maxFullNotes)) {
+            const { content: _removed, ...metadataOnly } = oldNote;
+            store.put(metadataOnly);
+        }
+    } catch {
+        // Ignore eviction errors
     }
 }
 
@@ -552,6 +586,30 @@ export async function clearOfflineStore(): Promise<void> {
         const tx = db.transaction([NOTES_STORE, QUEUE_STORE], "readwrite");
         tx.objectStore(NOTES_STORE).clear();
         tx.objectStore(QUEUE_STORE).clear();
+    } catch {
+        // Ignore
+    }
+}
+
+/**
+ * Clears cached notes that do not have pending offline sync changes.
+ */
+export async function clearSafeOfflineCache(): Promise<void> {
+    if (typeof indexedDB === "undefined") return;
+    try {
+        const db = await openDB();
+        const tx = db.transaction(NOTES_STORE, "readwrite");
+        const store = tx.objectStore(NOTES_STORE);
+        const allNotes = await new Promise<OfflineNote[]>((resolve) => {
+            const req = store.getAll();
+            req.onsuccess = () => resolve((req.result as OfflineNote[]) || []);
+            req.onerror = () => resolve([]);
+        });
+        for (const note of allNotes) {
+            if (!note.pendingSync) {
+                store.delete(note.id);
+            }
+        }
     } catch {
         // Ignore
     }
