@@ -1,8 +1,11 @@
+import { List, X } from "lucide-react";
 import { MdCatalog, MdPreview } from "md-editor-rt";
 import "md-editor-rt/lib/preview.css";
+import { useEffect, useState } from "react";
 import { useContentWidth } from "../hooks/useContentWidth";
 import { useResolvedTheme } from "../hooks/useResolvedTheme";
 import { cn } from "../lib/utils";
+import { Button } from "./ui/Button";
 
 interface NotePublicViewerProps {
     title: string;
@@ -12,7 +15,18 @@ interface NotePublicViewerProps {
 export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
     const resolvedTheme = useResolvedTheme();
     const { maxWidthClass } = useContentWidth("standard");
+    const [isTocOpen, setIsTocOpen] = useState(false);
+    const [hasCatalog, setHasCatalog] = useState(false);
     const scrollElement = typeof document !== 'undefined' ? document.documentElement : 'html';
+
+    useEffect(() => {
+        if (!isTocOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setIsTocOpen(false);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [isTocOpen]);
 
     return (
         <div className={cn(
@@ -32,15 +46,67 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
                     language="en-US"
                     codeTheme="github"
                     previewTheme="github"
+                    onGetCatalog={(list) => setHasCatalog(list.length > 0)}
                 />
             </article>
 
+            {/* Desktop Sticky Sidebar TOC */}
             <aside className="hidden lg:block items-center w-72 shrink-0 sticky top-24 h-[calc(100vh-8rem)] overflow-y-auto custom-scrollbar">
                 <div className="text-xs font-bold text-primary uppercase tracking-widest mb-4 px-2">Table of Contents</div>
                 <div className="rounded-2xl p-4 w-full">
                     <MdCatalog editorId="preview-only" scrollElement={scrollElement} theme={resolvedTheme} />
                 </div>
             </aside>
+
+            {/* Mobile/Tablet Floating TOC Button */}
+            {hasCatalog && (
+                <button
+                    type="button"
+                    onClick={() => setIsTocOpen(true)}
+                    aria-label="Open Table of Contents"
+                    title="Table of Contents"
+                    className="lg:hidden fixed bottom-6 right-6 z-40 h-14 px-4 rounded-2xl bg-primary-container text-on-primary-container shadow-lg flex items-center gap-2 font-semibold text-sm active:scale-95 transition-transform cursor-pointer"
+                >
+                    <List className="w-5 h-5" />
+                    <span>TOC</span>
+                </button>
+            )}
+
+            {/* Mobile/Tablet TOC Bottom Sheet */}
+            {isTocOpen && (
+                <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end">
+                    <div
+                        className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
+                        onClick={() => setIsTocOpen(false)}
+                    />
+                    <div className="relative bg-surface-container-high rounded-t-3xl shadow-2xl max-h-[75vh] flex flex-col animate-in slide-in-from-bottom-4 duration-200">
+                        <div className="flex justify-center pt-3 pb-1">
+                            <div className="w-10 h-1 rounded-full bg-outline-variant/60" />
+                        </div>
+                        <div className="flex items-center justify-between px-6 py-3 border-b border-outline-variant/20">
+                            <span className="text-xs font-bold text-primary uppercase tracking-widest">
+                                Table of Contents
+                            </span>
+                            <Button
+                                type="button"
+                                variant="icon"
+                                size="sm"
+                                onClick={() => setIsTocOpen(false)}
+                                aria-label="Close Table of Contents"
+                                icon={<X className="w-5 h-5" />}
+                            />
+                        </div>
+                        <div className="overflow-y-auto p-5 pb-8">
+                            <MdCatalog
+                                editorId="preview-only"
+                                scrollElement={scrollElement}
+                                theme={resolvedTheme}
+                                onClick={() => setIsTocOpen(false)}
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
