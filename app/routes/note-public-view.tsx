@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { NotePublicViewer } from "../components/NotePublicViewer";
 import { ThemeToggle } from "../components/theme-toggle";
 import { WidthToggle } from "../components/WidthToggle";
@@ -29,11 +29,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         throw new Response("Not Found", { status: 404 });
     }
 
-    // Only allow viewing PUBLIC notes by slug
+    // Only allow viewing PUBLIC, non-trashed notes by slug
     const result = await db.select().from(notes).where(
         and(
             eq(notes.slug, slug),
-            eq(notes.isPublic, true)
+            eq(notes.isPublic, true),
+            isNull(notes.deletedAt)
         )
     ).limit(1);
 

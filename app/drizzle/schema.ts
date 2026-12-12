@@ -15,6 +15,7 @@ export const notes = sqliteTable("notes", {
     title: text("title"),
     content: text("content").notNull(),
     isPublic: integer("is_public", { mode: "boolean" }).default(false),
+    isPinned: integer("is_pinned", { mode: "boolean" }).default(false),
     slug: text("slug").unique(),
     categoryId: integer("category_id").references(() => categories.id, {
         onDelete: "set null",
@@ -25,8 +26,10 @@ export const notes = sqliteTable("notes", {
     updatedAt: integer("updated_at", { mode: "timestamp" }).default(
         sql`(strftime('%s', 'now'))`
     ),
+    deletedAt: integer("deleted_at", { mode: "timestamp" }),
 }, (table) => [
     index("created_at_idx").on(table.createdAt),
     index("updated_at_idx").on(table.updatedAt),
     index("category_id_idx").on(table.categoryId),
+    index("deleted_at_idx").on(table.deletedAt),
 ]);

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { ArrowLeft, Copy, Download, ExternalLink, Globe, Lock, MoreVertical, Pen, Trash2, FileText } from "lucide-react";
+import { ArrowLeft, Copy, Download, ExternalLink, Globe, Lock, MoreVertical, Pen, Pin, RotateCcw, Trash2, FileText } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { data, Link, redirect, useSubmit } from "react-router";
 import { NotePublicViewer } from "../components/NotePublicViewer";
@@ -47,12 +47,14 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
             title: notes.title,
             content: notes.content,
             isPublic: notes.isPublic,
+            isPinned: notes.isPinned,
             slug: notes.slug,
             categoryId: notes.categoryId,
             categoryName: categories.name,
             categoryColor: categories.color,
             createdAt: notes.createdAt,
             updatedAt: notes.updatedAt,
+            deletedAt: notes.deletedAt,
         })
         .from(notes)
         .leftJoin(categories, eq(notes.categoryId, categories.id))
@@ -81,12 +83,14 @@ export async function clientLoader({
                 title: cached.title,
                 content: cached.content,
                 isPublic: cached.isPublic,
+                isPinned: !!cached.isPinned,
                 slug: cached.slug,
                 categoryId: cached.categoryId ?? null,
                 categoryName: cached.categoryName ?? null,
                 categoryColor: cached.categoryColor ?? null,
                 createdAt: cached.createdAt ? new Date(cached.createdAt) : null,
                 updatedAt: cached.updatedAt ? new Date(cached.updatedAt) : null,
+                deletedAt: null,
             },
         };
     };
@@ -113,10 +117,39 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         return data({ error: "Invalid ID" }, { status: 400 });
     }
 
+    const formData = await request.formData();
+    const intent = formData.get("intent");
     const db = getDB(context.cloudflare.env);
-    await db.delete(notes).where(eq(notes.id, noteId));
 
-    return redirect("/?deleted=1");
+    if (intent === "toggle_pin") {
+        const nextPinned = formData.get("isPinned") === "true";
+        await db
+            .update(notes)
+            .set({ isPinned: nextPinned })
+            .where(eq(notes.id, noteId));
+        return { ok: true, isPinned: nextPinned };
+    }
+
+    if (intent === "restore") {
+        await db
+            .update(notes)
+            .set({ deletedAt: null })
+            .where(eq(notes.id, noteId));
+        return redirect(`/${noteId}`);
+    }
+
+    if (intent === "delete_permanent") {
+        await db.delete(notes).where(eq(notes.id, noteId));
+        return redirect("/?deleted=1");
+    }
+
+    // Default: soft delete (move to Trash)
+    await db
+        .update(notes)
+        .set({ deletedAt: new Date(), isPinned: false })
+        .where(eq(notes.id, noteId));
+
+    return redirect("/?trashed=1");
 }
 
 export async function clientAction({
@@ -154,15 +187,35 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
     const formattedCreatedAt = useMemo(() => formatDate(note.createdAt), [note.createdAt]);
     const formattedUpdatedAt = useMemo(() => formatDate(note.updatedAt), [note.updatedAt]);
 
+    const isTrashed = !!note.deletedAt;
+
+    const handleTogglePin = () => {
+        const formData = new FormData();
+        formData.append("intent", "toggle_pin");
+        formData.append("isPinned", (!note.isPinned).toString());
+        submit(formData, { method: "post" });
+        showSnackbar(note.isPinned ? "Unpinned note" : "Pinned note");
+    };
+
+    const handleRestore = () => {
+        const formData = new FormData();
+        formData.append("intent", "restore");
+        submit(formData, { method: "post" });
+        showSnackbar("Note restored");
+    };
+
     const handleDelete = () => {
         showModal({
-            title: "Delete note?",
-            description: "Are you sure you want to delete this note? This action cannot be undone.",
-            confirmText: "Delete",
+            title: isTrashed ? "Delete permanently?" : "Move note to Trash?",
+            description: isTrashed
+                ? "This note will be permanently deleted and cannot be recovered."
+                : "You can restore this note later from Trash.",
+            confirmText: isTrashed ? "Delete Permanently" : "Move to Trash",
             isDestructive: true,
             icon: <Trash2 className="w-6 h-6" />,
             onConfirm: () => {
                 const formData = new FormData();
+                formData.append("intent", isTrashed ? "delete_permanent" : "trash");
                 submit(formData, { method: "post" });
             }
         });
@@ -202,7 +255,7 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                     <div className="flex items-center gap-2">
                         {/* Desktop Actions */}
                         <div className="hidden md:flex items-center gap-2">
-                            {note.slug && (
+                            {!isTrashed && note.slug && (
                                 <ButtonGroup className="mr-2">
                                     {note.isPublic && (
                                         <>
@@ -231,19 +284,42 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                                     />
                                 </ButtonGroup>
                             )}
-                            <Link to={`/${note.id}/edit`} viewTransition tabIndex={-1}>
-                                <Button variant="filled" icon={<Pen className="w-4 h-4" />}>Edit</Button>
-                            </Link>
-                            <Button
-                                variant="tonal"
-                                size="md"
-                                icon={<Download className="w-4 h-4" />}
-                                title="Export as Markdown (.md)"
-                                onClick={handleExport}
-                            >
-                                Export
-                            </Button>
-                            <Button variant="tonal" size="md" onClick={handleDelete}>Delete</Button>
+                            {isTrashed ? (
+                                <>
+                                    <Button
+                                        variant="filled"
+                                        icon={<RotateCcw className="w-4 h-4" />}
+                                        onClick={handleRestore}
+                                    >
+                                        Restore
+                                    </Button>
+                                    <Button variant="tonal" size="md" onClick={handleDelete}>
+                                        Delete Forever
+                                    </Button>
+                                </>
+                            ) : (
+                                <>
+                                    <Button
+                                        variant="icon"
+                                        icon={<Pin className={cn("w-4 h-4", note.isPinned && "fill-current text-primary")} />}
+                                        title={note.isPinned ? "Unpin note" : "Pin note"}
+                                        onClick={handleTogglePin}
+                                    />
+                                    <Link to={`/${note.id}/edit`} viewTransition tabIndex={-1}>
+                                        <Button variant="filled" icon={<Pen className="w-4 h-4" />}>Edit</Button>
+                                    </Link>
+                                    <Button
+                                        variant="tonal"
+                                        size="md"
+                                        icon={<Download className="w-4 h-4" />}
+                                        title="Export as Markdown (.md)"
+                                        onClick={handleExport}
+                                    >
+                                        Export
+                                    </Button>
+                                    <Button variant="tonal" size="md" onClick={handleDelete}>Trash</Button>
+                                </>
+                            )}
                         </div>
 
                         <WidthToggle defaultWidth="standard" />
@@ -251,11 +327,19 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
 
                         {/* Mobile Actions */}
                         <div className="md:hidden">
-                            <Link to={`/${note.id}/edit`} viewTransition>
-                                <Button variant="icon" icon={<Pen className="w-5 h-5" />} />
-                            </Link>
+                            {!isTrashed && (
+                                <Link to={`/${note.id}/edit`} viewTransition>
+                                    <Button variant="icon" icon={<Pen className="w-5 h-5" />} />
+                                </Link>
+                            )}
                             <DropdownMenu trigger={<Button variant="icon" icon={<MoreVertical className="w-5 h-5" />} />}>
-                                {note.slug && (
+                                {!isTrashed && (
+                                    <DropdownItem onClick={handleTogglePin}>
+                                        <Pin className={cn("w-4 h-4 mr-2", note.isPinned && "fill-current text-primary")} />
+                                        {note.isPinned ? "Unpin Note" : "Pin Note"}
+                                    </DropdownItem>
+                                )}
+                                {!isTrashed && note.slug && (
                                     <>
                                         {note.isPublic && (
                                             <>
@@ -273,17 +357,42 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                                         <div className="h-px bg-outline-variant/30 my-1 mx-2" />
                                     </>
                                 )}
+                                {isTrashed && (
+                                    <DropdownItem onClick={handleRestore}>
+                                        <RotateCcw className="w-4 h-4 mr-2" /> Restore Note
+                                    </DropdownItem>
+                                )}
                                 <DropdownItem onClick={handleExport}>
                                     <Download className="w-4 h-4 mr-2" /> Export (.md)
                                 </DropdownItem>
                                 <DropdownItem onClick={handleDelete}>
-                                    <Trash2 className="w-4 h-4 mr-2" /> Delete
+                                    <Trash2 className="w-4 h-4 mr-2" /> {isTrashed ? "Delete Forever" : "Move to Trash"}
                                 </DropdownItem>
                             </DropdownMenu>
                         </div>
                     </div>
                 }
             />
+
+            {/* Trash Banner */}
+            {isTrashed && (
+                <div className={cn("w-full mx-auto px-6 md:px-8 pt-4", maxWidthClass)}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-error-container text-on-error-container text-sm font-medium">
+                        <span className="flex items-center gap-2">
+                            <Trash2 className="w-4 h-4 shrink-0" />
+                            This note is in Trash.
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <Button size="sm" variant="tonal" icon={<RotateCcw className="w-3.5 h-3.5" />} onClick={handleRestore}>
+                                Restore
+                            </Button>
+                            <Button size="sm" variant="text" className="text-error" onClick={handleDelete}>
+                                Delete Forever
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Metadata Bar */}
             <div className={cn(

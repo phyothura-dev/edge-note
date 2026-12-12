@@ -1,4 +1,4 @@
-import { Download, Loader2, Trash2, X } from "lucide-react";
+import { Download, Loader2, RotateCcw, Trash2, X } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Button } from "./ui/Button";
 
@@ -8,8 +8,10 @@ interface SelectionToolbarProps {
     onClear: () => void;
     onSelectAll: () => void;
     onDelete: () => void;
+    onRestore?: () => void;
     onExport?: () => void;
     isExporting?: boolean;
+    isTrashView?: boolean;
 }
 
 export function SelectionToolbar({
@@ -18,8 +20,10 @@ export function SelectionToolbar({
     onClear,
     onSelectAll,
     onDelete,
+    onRestore,
     onExport,
     isExporting = false,
+    isTrashView = false,
 }: SelectionToolbarProps) {
     return (
         <div className={cn(
@@ -52,7 +56,20 @@ export function SelectionToolbar({
                     >
                         Select All
                     </Button>
-                    {onExport && (
+                    {isTrashView && onRestore && (
+                        <Button
+                            tabIndex={isVisible ? 0 : -1}
+                            variant="tonal"
+                            size="sm"
+                            onClick={onRestore}
+                            disabled={selectedCount === 0}
+                            title="Restore selected"
+                            icon={<RotateCcw className="w-4 h-4" />}
+                        >
+                            Restore
+                        </Button>
+                    )}
+                    {!isTrashView && onExport && (
                         <Button
                             tabIndex={isVisible ? 0 : -1}
                             variant="icon"
@@ -67,7 +84,7 @@ export function SelectionToolbar({
                         variant="icon"
                         onClick={onDelete}
                         disabled={selectedCount === 0}
-                        title="Delete selected"
+                        title={isTrashView ? "Delete permanently" : "Move to Trash"}
                         className="text-error hover:bg-error/10"
                         icon={<Trash2 className="w-6 h-6" />}
                     />

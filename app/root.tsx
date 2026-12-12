@@ -53,6 +53,7 @@ export const links: Route.LinksFunction = () => [
 import { ThemeProvider } from "./components/theme-provider";
 import { UIProvider } from "./components/ui/UIProvider";
 import { OfflineProvider } from "./components/OfflineProvider";
+import { CommandPalette } from "./components/CommandPalette";
 import { useRouteLoaderData } from "react-router";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -114,6 +115,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <UIProvider>
             <OfflineProvider>
               {children}
+              <CommandPalette />
             </OfflineProvider>
           </UIProvider>
         </ThemeProvider>

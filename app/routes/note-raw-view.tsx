@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { notes } from "../drizzle/schema";
 import { getDB } from "../services/db.server";
 import { getSession } from "../services/session.server";
@@ -13,7 +13,7 @@ export async function loader({ request, params, context }: LoaderFunctionArgs) {
     }
 
     const session = await getSession(request, context.cloudflare.env as any);
-    const conditions = [eq(notes.slug, slug)];
+    const conditions = [eq(notes.slug, slug), isNull(notes.deletedAt)];
 
     // Only enforce PUBLIC if not logged in
     if (!session.isLoggedIn) {

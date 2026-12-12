@@ -1,7 +1,17 @@
-import { and, count, desc, eq, isNull, like, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import { categories, notes } from "../drizzle/schema";
 import { formatMarkdownExcerpt } from "../lib/markdown";
 import type { AppDB } from "./db.server";
+
+export type NoteSortOption = "created" | "updated" | "title";
+
+export async function getTrashCount(db: AppDB): Promise<number> {
+  const res = await db
+    .select({ value: count() })
+    .from(notes)
+    .where(isNotNull(notes.deletedAt));
+  return res[0]?.value || 0;
+}
 
 export async function getNotesList(
   db: AppDB,
@@ -9,12 +19,16 @@ export async function getNotesList(
     q,
     privacy,
     category,
+    sort = "created",
+    trashed = false,
     offset = 0,
     limit = 20,
   }: {
     q?: string | null;
     privacy?: string | null;
     category?: string | null;
+    sort?: string | null;
+    trashed?: boolean;
     offset?: number;
     limit?: number;
   }
@@ -24,8 +38,11 @@ export async function getNotesList(
       id: notes.id,
       title: notes.title,
       createdAt: notes.createdAt,
+      updatedAt: notes.updatedAt,
+      deletedAt: notes.deletedAt,
       slug: notes.slug,
       isPublic: notes.isPublic,
+      isPinned: notes.isPinned,
       categoryId: notes.categoryId,
       categoryName: categories.name,
       categoryColor: categories.color,
@@ -37,7 +54,9 @@ export async function getNotesList(
 
   let countQuery = db.select({ value: count() }).from(notes).$dynamic();
 
-  const conditions = [];
+  const conditions = [
+    trashed ? isNotNull(notes.deletedAt) : isNull(notes.deletedAt),
+  ];
 
   if (q) {
     conditions.push(
@@ -45,7 +64,7 @@ export async function getNotesList(
         like(notes.title, `%${q}%`),
         like(notes.content, `%${q}%`),
         like(notes.slug, `%${q}%`)
-      )
+      )!
     );
   }
 
@@ -64,30 +83,44 @@ export async function getNotesList(
     }
   }
 
-  if (conditions.length > 0) {
-    const combined =
-      conditions.length > 1 ? and(...conditions) : conditions[0];
-    query = query.where(combined!);
-    countQuery = countQuery.where(combined!);
-  }
+  const combined =
+    conditions.length > 1 ? and(...conditions) : conditions[0];
+  query = query.where(combined!);
+  countQuery = countQuery.where(combined!);
+
+  const orderByClauses = trashed
+    ? [desc(notes.deletedAt)]
+    : [
+        desc(notes.isPinned),
+        sort === "updated"
+          ? desc(notes.updatedAt)
+          : sort === "title"
+            ? asc(sql`LOWER(COALESCE(${notes.title}, 'Untitled'))`)
+            : desc(notes.createdAt),
+      ];
 
   const [resultNotes, totalCountResult] = await Promise.all([
-    query.orderBy(desc(notes.createdAt)).limit(limit).offset(offset),
+    query.orderBy(...orderByClauses).limit(limit).offset(offset),
     countQuery,
   ]);
 
   const totalNotes = totalCountResult[0]?.value || 0;
   const hasMore = offset + resultNotes.length < totalNotes;
 
-  const formattedNotes = resultNotes.map((n: any) => ({
+  const formattedNotes = resultNotes.map((n) => ({
     id: n.id,
     title: n.title || "Untitled",
     excerpt: formatMarkdownExcerpt(n.excerpt || "", 200),
     date: n.createdAt
       ? new Date(n.createdAt).toISOString()
       : new Date().toISOString(),
+    updatedAt: n.updatedAt
+      ? new Date(n.updatedAt).toISOString()
+      : new Date().toISOString(),
+    deletedAt: n.deletedAt ? new Date(n.deletedAt).toISOString() : null,
     slug: n.slug,
     isPublic: !!n.isPublic,
+    isPinned: !!n.isPinned,
     categoryId: n.categoryId ?? null,
     categoryName: n.categoryName ?? null,
     categoryColor: n.categoryColor ?? null,

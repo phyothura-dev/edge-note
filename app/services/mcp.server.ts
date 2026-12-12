@@ -81,6 +81,14 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                     .string()
                     .optional()
                     .describe("Filter by category ID (number as string), 'uncategorized', or 'all'."),
+                sort: z
+                    .enum(["created", "updated", "title"])
+                    .optional()
+                    .describe("Sort order: 'created', 'updated', or 'title'. Pinned notes always appear first."),
+                trashed: z
+                    .boolean()
+                    .optional()
+                    .describe("If true, list only soft-deleted notes in Trash (default false)."),
                 limit: z
                     .number()
                     .int()
@@ -100,11 +108,13 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                 idempotentHint: true,
             },
         },
-        async ({ q, privacy, category, limit, offset }) => {
+        async ({ q, privacy, category, sort, trashed, limit, offset }) => {
             const result = await getNotesList(db, {
                 q: q ?? null,
                 privacy: privacy ?? "all",
                 category: category ?? "all",
+                sort: sort ?? "created",
+                trashed: !!trashed,
                 offset: offset ?? 0,
                 limit: limit ?? 20,
             });
@@ -138,12 +148,14 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                     title: notes.title,
                     content: notes.content,
                     isPublic: notes.isPublic,
+                    isPinned: notes.isPinned,
                     slug: notes.slug,
                     categoryId: notes.categoryId,
                     categoryName: categories.name,
                     categoryColor: categories.color,
                     createdAt: notes.createdAt,
                     updatedAt: notes.updatedAt,
+                    deletedAt: notes.deletedAt,
                 })
                 .from(notes)
                 .leftJoin(categories, eq(notes.categoryId, categories.id))
@@ -158,8 +170,10 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
             return textResult({
                 ...note,
                 isPublic: !!note.isPublic,
+                isPinned: !!note.isPinned,
                 createdAt: note.createdAt ? new Date(note.createdAt).toISOString() : null,
                 updatedAt: note.updatedAt ? new Date(note.updatedAt).toISOString() : null,
+                deletedAt: note.deletedAt ? new Date(note.deletedAt).toISOString() : null,
             });
         }
     );
@@ -253,6 +267,7 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                 title: z.string().optional().describe("New title."),
                 content: z.string().min(1).optional().describe("New Markdown content."),
                 isPublic: z.boolean().optional().describe("New visibility state."),
+                isPinned: z.boolean().optional().describe("Pin or unpin the note."),
                 slug: z.string().nullable().optional().describe("New unique slug (or null to clear)."),
                 categoryId: z
                     .number()
@@ -266,7 +281,7 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                 idempotentHint: true,
             },
         },
-        async ({ id, title, content, isPublic, slug, categoryId }) => {
+        async ({ id, title, content, isPublic, isPinned, slug, categoryId }) => {
             const existingResult = await db
                 .select()
                 .from(notes)
@@ -281,6 +296,7 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
             const nextTitle = title !== undefined ? title : (existing.title ?? "");
             const nextContent = content !== undefined ? content : existing.content;
             const nextIsPublic = isPublic !== undefined ? isPublic : !!existing.isPublic;
+            const nextIsPinned = isPinned !== undefined ? isPinned : !!existing.isPinned;
             const nextSlug =
                 slug !== undefined
                     ? (slug?.trim() || null)
@@ -320,6 +336,7 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                     title: nextTitle,
                     content: nextContent,
                     isPublic: nextIsPublic,
+                    isPinned: nextIsPinned,
                     slug: nextSlug,
                     categoryId: nextCategoryId,
                     updatedAt: new Date(),
@@ -332,6 +349,7 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                     id,
                     title: nextTitle,
                     isPublic: nextIsPublic,
+                    isPinned: nextIsPinned,
                     slug: nextSlug,
                     categoryId: nextCategoryId,
                     publicPath: nextIsPublic && nextSlug ? `/s/${nextSlug}` : null,
@@ -344,17 +362,21 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
         "delete_note",
         {
             title: "Delete Note",
-            description: "Permanently delete a note by its numeric ID.",
+            description: "Move a note to Trash (soft delete by default) or permanently delete it by numeric ID.",
             inputSchema: {
                 id: z.number().int().positive().describe("Numeric ID of the note to delete."),
+                permanent: z
+                    .boolean()
+                    .optional()
+                    .describe("If true, permanently delete instead of moving to Trash (default false)."),
             },
             annotations: {
                 destructiveHint: true,
             },
         },
-        async ({ id }) => {
+        async ({ id, permanent = false }) => {
             const existingResult = await db
-                .select({ id: notes.id, title: notes.title })
+                .select({ id: notes.id, title: notes.title, deletedAt: notes.deletedAt })
                 .from(notes)
                 .where(eq(notes.id, id))
                 .limit(1);
@@ -364,11 +386,62 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                 return textResult(`Note ID ${id} not found.`, true);
             }
 
-            await db.delete(notes).where(eq(notes.id, id));
+            if (permanent) {
+                await db.delete(notes).where(eq(notes.id, id));
+                return textResult({
+                    success: true,
+                    permanentlyDeleted: true,
+                    deletedId: id,
+                    title: existing.title || "Untitled",
+                });
+            }
+
+            await db
+                .update(notes)
+                .set({ deletedAt: new Date(), isPinned: false })
+                .where(eq(notes.id, id));
 
             return textResult({
                 success: true,
+                movedToTrash: true,
                 deletedId: id,
+                title: existing.title || "Untitled",
+            });
+        }
+    );
+
+    server.registerTool(
+        "restore_note",
+        {
+            title: "Restore Note",
+            description: "Restore a soft-deleted note from Trash by its numeric ID.",
+            inputSchema: {
+                id: z.number().int().positive().describe("Numeric ID of the trashed note to restore."),
+            },
+            annotations: {
+                idempotentHint: true,
+            },
+        },
+        async ({ id }) => {
+            const existingResult = await db
+                .select({ id: notes.id, title: notes.title, deletedAt: notes.deletedAt })
+                .from(notes)
+                .where(eq(notes.id, id))
+                .limit(1);
+            const existing = existingResult[0];
+
+            if (!existing) {
+                return textResult(`Note ID ${id} not found.`, true);
+            }
+
+            await db
+                .update(notes)
+                .set({ deletedAt: null })
+                .where(eq(notes.id, id));
+
+            return textResult({
+                success: true,
+                restoredId: id,
                 title: existing.title || "Untitled",
             });
         }

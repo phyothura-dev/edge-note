@@ -119,7 +119,10 @@ export async function action({ request, context }: ActionFunctionArgs) {
         if (isNaN(noteId)) {
             return Response.json({ ok: true });
         }
-        await db.delete(notes).where(eq(notes.id, noteId));
+        await db
+            .update(notes)
+            .set({ deletedAt: new Date(), isPinned: false })
+            .where(eq(notes.id, noteId));
         return Response.json({ ok: true });
     }
 

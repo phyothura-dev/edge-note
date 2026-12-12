@@ -1,4 +1,4 @@
-import { CloudOff, Globe, Lock } from "lucide-react";
+import { CloudOff, Globe, Lock, Pin } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { formatDate } from "~/lib/date";
 import { cn } from "../lib/utils";
@@ -9,6 +9,8 @@ export interface Note {
     excerpt: string;
     date: string;
     isPublic: boolean;
+    isPinned?: boolean;
+    deletedAt?: string | null;
     categoryId?: number | null;
     categoryName?: string | null;
     categoryColor?: string | null;
@@ -191,13 +193,20 @@ export const NoteCard = React.memo(function NoteCard({
                         {note.title}
                     </h3>
                 </div>
-                {selected && (
+                {selected ? (
                     <div className="bg-primary text-on-primary rounded-full p-1 shrink-0 animate-in zoom-in duration-200">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                             <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                         </svg>
                     </div>
-                )}
+                ) : note.isPinned ? (
+                    <div
+                        title="Pinned note"
+                        className="text-primary bg-primary/10 rounded-full p-1.5 shrink-0"
+                    >
+                        <Pin className="w-3.5 h-3.5 fill-current" />
+                    </div>
+                ) : null}
             </div>
 
             <p className={cn(

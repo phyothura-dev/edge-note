@@ -8,6 +8,7 @@ export interface OfflineNote {
     date: string;
     slug: string | null;
     isPublic: boolean;
+    isPinned?: boolean;
     categoryId?: number | null;
     categoryName?: string | null;
     categoryColor?: string | null;
@@ -105,6 +106,7 @@ export async function cacheNotesList(
         date: string;
         slug?: string | null;
         isPublic: boolean;
+        isPinned?: boolean;
         categoryId?: number | null;
         categoryName?: string | null;
         categoryColor?: string | null;
@@ -153,6 +155,7 @@ export async function cacheNotesList(
                                 date: n.date,
                                 slug: n.slug ?? existing?.slug ?? null,
                                 isPublic: !!n.isPublic,
+                                isPinned: n.isPinned ?? existing?.isPinned ?? false,
                                 categoryId: n.categoryId ?? null,
                                 categoryName: n.categoryName ?? null,
                                 categoryColor: n.categoryColor ?? null,
@@ -178,6 +181,7 @@ export async function cacheFullNote(note: {
     content: string;
     slug: string | null;
     isPublic: boolean | null;
+    isPinned?: boolean | null;
     categoryId?: number | null;
     categoryName?: string | null;
     categoryColor?: string | null;
@@ -206,6 +210,7 @@ export async function cacheFullNote(note: {
             date: createdIso,
             slug: note.slug ?? null,
             isPublic: !!note.isPublic,
+            isPinned: !!note.isPinned,
             categoryId: note.categoryId ?? null,
             categoryName: note.categoryName ?? null,
             categoryColor: note.categoryColor ?? null,
@@ -224,12 +229,14 @@ export async function getOfflineNotesList({
     q,
     privacy,
     category,
+    sort = "created",
     page = 1,
     limit = 20,
 }: {
     q?: string | null;
     privacy?: string | null;
     category?: string | null;
+    sort?: string | null;
     page?: number;
     limit?: number;
 }) {
@@ -271,9 +278,17 @@ export async function getOfflineNotesList({
         }
     }
 
-    filtered.sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-    );
+    filtered.sort((a, b) => {
+        const pinDiff = Number(!!b.isPinned) - Number(!!a.isPinned);
+        if (pinDiff !== 0) return pinDiff;
+        if (sort === "updated") {
+            return new Date(b.updatedAt || b.date).getTime() - new Date(a.updatedAt || a.date).getTime();
+        }
+        if (sort === "title") {
+            return (a.title || "Untitled").localeCompare(b.title || "Untitled");
+        }
+        return new Date(b.date).getTime() - new Date(a.date).getTime();
+    });
 
     const totalNotes = filtered.length;
     const totalPages = Math.max(1, Math.ceil(totalNotes / limit));
