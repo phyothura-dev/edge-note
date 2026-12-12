@@ -210,7 +210,7 @@ export const NoteCard = React.memo(function NoteCard({
 
             <div className="mt-auto flex items-center justify-between pt-4 gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
-                    <span className={cn("text-xs font-medium px-2.5 py-1 rounded-lg tracking-wide shrink-0", selected ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface-variant")}>
+                    <span suppressHydrationWarning className={cn("text-xs font-medium px-2.5 py-1 rounded-lg tracking-wide shrink-0", selected ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface-variant")}>
                         {formattedDate}
                     </span>
                     {note.pendingSync && (

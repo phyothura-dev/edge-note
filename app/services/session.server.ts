@@ -7,11 +7,12 @@ export interface SessionData {
 
 export const getSession = async (request: Request, env: Env) => {
     const response = new Response();
+    const isHttps = new URL(request.url).protocol === "https:";
     const session = await getIronSession<SessionData>(request, response, {
         password: env.SESSION_SECRET,
         cookieName: "edge_note_session",
         cookieOptions: {
-            secure: true, // Always secure on Cloudflare
+            secure: isHttps,
             httpOnly: true,
             sameSite: "lax",
             path: "/",

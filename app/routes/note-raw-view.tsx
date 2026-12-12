@@ -33,6 +33,7 @@ export async function loader({ request, params, context }: LoaderFunctionArgs) {
     return new Response(note.content, {
         headers: {
             "Content-Type": "text/markdown; charset=utf-8",
+            "X-Content-Type-Options": "nosniff",
         },
     });
 }

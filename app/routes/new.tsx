@@ -7,7 +7,7 @@ import { getDB } from "../services/db.server";
 import { requireAuth } from "../services/session.server";
 import type { Route } from "./+types/new";
 import { redirect } from "react-router";
-import { cacheCategoriesList, getCachedCategoriesList, saveOfflineCreate } from "~/lib/offline-db";
+import { cacheCategoriesList, getCachedCategoriesList, isOfflineFallbackError, saveOfflineCreate } from "~/lib/offline-db";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
     await requireAuth(request, context.cloudflare.env);
@@ -24,7 +24,8 @@ export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
         const data = await serverLoader();
         cacheCategoriesList(data.categories);
         return data;
-    } catch {
+    } catch (err) {
+        if (!isOfflineFallbackError(err)) throw err;
         return { categories: getCachedCategoriesList() };
     }
 }
@@ -111,7 +112,8 @@ export async function clientAction({
 
     try {
         return await serverAction();
-    } catch {
+    } catch (err) {
+        if (!isOfflineFallbackError(err)) throw err;
         return saveOffline();
     }
 }

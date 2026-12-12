@@ -9,7 +9,7 @@ import { getDB } from "../services/db.server";
 import { requireAuth } from "../services/session.server";
 import type { Route } from "./+types/note-edit";
 import { APP_CONFIG } from "~/config";
-import { cacheCategoriesList, cacheFullNote, getCachedCategoriesList, getOfflineNote, saveOfflineUpdate } from "~/lib/offline-db";
+import { cacheCategoriesList, cacheFullNote, getCachedCategoriesList, getOfflineNote, isOfflineFallbackError, saveOfflineUpdate } from "~/lib/offline-db";
 
 export function meta({ data }: Route.MetaArgs) {
     if (!data || !data.note) {
@@ -76,7 +76,8 @@ export async function clientLoader({
         await cacheFullNote(result.note);
         cacheCategoriesList(result.categories);
         return result;
-    } catch {
+    } catch (err) {
+        if (!isOfflineFallbackError(err)) throw err;
         return loadFromOffline();
     }
 }
@@ -174,7 +175,8 @@ export async function clientAction({
 
     try {
         return await serverAction();
-    } catch {
+    } catch (err) {
+        if (!isOfflineFallbackError(err)) throw err;
         return saveOffline();
     }
 }

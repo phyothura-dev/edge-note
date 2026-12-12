@@ -22,6 +22,7 @@ import {
   getCachedCategoriesList,
   getOfflineNote,
   getOfflineNotesList,
+  isOfflineFallbackError,
   saveOfflineCreate,
   saveOfflineDelete,
 } from "~/lib/offline-db";
@@ -101,7 +102,8 @@ export async function clientLoader({
     await cacheNotesList(data.notes);
     cacheCategoriesList(data.categories);
     return data;
-  } catch {
+  } catch (err) {
+    if (!isOfflineFallbackError(err)) throw err;
     const offline = await getOfflineNotesList({ q, privacy, category, page, limit: 20 });
     return {
       ...offline,
@@ -213,7 +215,8 @@ export async function clientAction({
 
   try {
     return await serverAction();
-  } catch {
+  } catch (err) {
+    if (!isOfflineFallbackError(err)) throw err;
     return runOfflineAction();
   }
 }

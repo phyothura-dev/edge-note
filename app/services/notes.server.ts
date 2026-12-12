@@ -1,9 +1,10 @@
 import { and, count, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { categories, notes } from "../drizzle/schema";
 import { formatMarkdownExcerpt } from "../lib/markdown";
+import type { AppDB } from "./db.server";
 
 export async function getNotesList(
-  db: any,
+  db: AppDB,
   {
     q,
     privacy,

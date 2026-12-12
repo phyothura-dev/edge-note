@@ -4,3 +4,5 @@ import * as schema from "../drizzle/schema";
 export const getDB = (env: Env) => {
     return drizzle(env.DB, { schema });
 };
+
+export type AppDB = ReturnType<typeof getDB>;

@@ -19,7 +19,7 @@ import { cn } from "../lib/utils";
 import type { Route } from "./+types/note-view";
 import { formatDate } from "~/lib/date";
 import { APP_CONFIG } from "~/config";
-import { cacheFullNote, getOfflineNote, saveOfflineDelete } from "~/lib/offline-db";
+import { cacheFullNote, getOfflineNote, isOfflineFallbackError, saveOfflineDelete } from "~/lib/offline-db";
 import { buildMarkdownFilename, downloadTextFile } from "~/lib/markdown";
 
 export function meta({ data }: Route.MetaArgs) {
@@ -99,7 +99,8 @@ export async function clientLoader({
         const result = await serverLoader();
         await cacheFullNote(result.note);
         return result;
-    } catch {
+    } catch (err) {
+        if (!isOfflineFallbackError(err)) throw err;
         return loadFromOffline();
     }
 }
@@ -129,7 +130,8 @@ export async function clientAction({
 
     try {
         return await serverAction();
-    } catch {
+    } catch (err) {
+        if (!isOfflineFallbackError(err)) throw err;
         await saveOfflineDelete([params.id]);
         return redirect("/?deleted=1");
     }
@@ -291,12 +293,12 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                 <div className="flex items-center gap-2.5">
                     <div className="w-1.5 h-1.5 rounded-full bg-primary/40" />
                     <span className="text-on-surface-variant/70 uppercase tracking-wider font-bold">Created:</span>
-                    <span className="text-on-surface">{formattedCreatedAt}</span>
+                    <span suppressHydrationWarning className="text-on-surface">{formattedCreatedAt}</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                     <div className="w-1.5 h-1.5 rounded-full bg-primary/40" />
                     <span className="text-on-surface-variant/70 uppercase tracking-wider font-bold">Updated:</span>
-                    <span className="text-on-surface">{formattedUpdatedAt}</span>
+                    <span suppressHydrationWarning className="text-on-surface">{formattedUpdatedAt}</span>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-high/50 border border-outline-variant/30 text-on-surface">
                     {note.isPublic ? (

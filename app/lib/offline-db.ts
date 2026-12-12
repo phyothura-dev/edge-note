@@ -90,6 +90,13 @@ function makeExcerpt(content: string): string {
     return formatMarkdownExcerpt(content, 200);
 }
 
+export function isOfflineFallbackError(err: unknown): boolean {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+    if (err instanceof Response) return false;
+    if (err instanceof TypeError) return true;
+    return false;
+}
+
 export async function cacheNotesList(
     serverNotes: Array<{
         id: string | number;
@@ -106,14 +113,30 @@ export async function cacheNotesList(
     if (typeof indexedDB === "undefined") return;
     try {
         const db = await openDB();
-        const tx = db.transaction(NOTES_STORE, "readwrite");
+        const tx = db.transaction([NOTES_STORE, QUEUE_STORE], "readwrite");
         const store = tx.objectStore(NOTES_STORE);
+        const queueStore = tx.objectStore(QUEUE_STORE);
+
+        const queueItems = await new Promise<SyncQueueItem[]>((resolve) => {
+            const req = queueStore.getAll();
+            req.onsuccess = () => resolve((req.result as SyncQueueItem[]) || []);
+            req.onerror = () => resolve([]);
+        });
+        const pendingDeleteIds = new Set(
+            queueItems
+                .filter((item) => item.type === "delete")
+                .map((item) => item.noteId)
+        );
 
         await Promise.all(
             serverNotes.map(
                 (n) =>
                     new Promise<void>((resolve) => {
                         const id = n.id.toString();
+                        if (pendingDeleteIds.has(id)) {
+                            resolve();
+                            return;
+                        }
                         const getReq = store.get(id);
                         getReq.onsuccess = () => {
                             const existing = getReq.result as OfflineNote | undefined;

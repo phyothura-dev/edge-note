@@ -1,5 +1,6 @@
 import { asc } from "drizzle-orm";
 import { categories } from "../drizzle/schema";
+import type { AppDB } from "./db.server";
 
 export interface CategoryItem {
     id: number;
@@ -7,7 +8,7 @@ export interface CategoryItem {
     color: string;
 }
 
-export async function getCategoriesList(db: any): Promise<CategoryItem[]> {
+export async function getCategoriesList(db: AppDB): Promise<CategoryItem[]> {
     const rows = await db
         .select({
             id: categories.id,

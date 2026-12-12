@@ -5,8 +5,6 @@
   /* Material 3 Expressive - Primary Green #005f02 & #008003 */
 
   /* Light Theme */
-  --color-primary: #008003;
-  /* Adjusted slightly lighter than 005f02 for better contrast as main action color, or stick to 005f02 */
   --color-primary: #005f02;
   --color-on-primary: #ffffff;
   --color-primary-container: #a6f798;
