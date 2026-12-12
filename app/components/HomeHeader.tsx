@@ -1,8 +1,8 @@
-import { ArrowUpDown, Check, ChevronDown, Download, Eraser, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, SlidersHorizontal, Tag, Trash2, WifiOff } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, Download, FileUp, Globe, LayoutGrid, Loader2, Lock, LogOut, Pen, RefreshCw, SlidersHorizontal, Tag, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Form, Link } from "react-router";
 import { cn } from "~/lib/utils";
-import { clearOfflineStore, clearSafeOfflineCache } from "~/lib/offline-db";
+import { clearOfflineStore } from "~/lib/offline-db";
 import { APP_CONFIG } from "~/config";
 import type { CategoryItem } from "../services/categories.server";
 import { useOffline } from "./OfflineProvider";
@@ -11,7 +11,6 @@ import { AppBar } from "./ui/AppBar";
 import { Button } from "./ui/Button";
 import { SearchBar } from "./ui/Input";
 import { SegmentedButton } from "./ui/SegmentedButton";
-import { useUI } from "./ui/UIProvider";
 
 interface HomeHeaderProps {
     isVisible: boolean;
@@ -34,15 +33,6 @@ export function HomeHeader({
 }: HomeHeaderProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { isOnline, pendingCount, isSyncing, canInstall, promptInstall, syncNow } = useOffline();
-    const { showSnackbar } = useUI();
-
-    const handleClearCache = async () => {
-        await clearSafeOfflineCache();
-        if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
-            navigator.serviceWorker.controller.postMessage({ type: "CLEAR_CACHE" });
-        }
-        showSnackbar("Offline cache cleared");
-    };
 
     const handleLogoutSubmit = () => {
         void clearOfflineStore();
@@ -162,13 +152,6 @@ export function HomeHeader({
                                 icon={<Download className="w-5 h-5" />}
                             />
                         )}
-                        <Button
-                            type="button"
-                            variant="icon"
-                            onClick={() => void handleClearCache()}
-                            title="Clear offline cache"
-                            icon={<Eraser className="w-5 h-5" />}
-                        />
                         <ThemeToggle />
                         <Form action="/logout" method="post" onSubmit={handleLogoutSubmit}>
                             <Button variant="icon" icon={<LogOut className="w-5 h-5" />} title="Logout" />
@@ -192,9 +175,6 @@ interface FiltersProps {
     onManageCategories: () => void;
     sort: string;
     onSortChange: (value: string) => void;
-    isTrashView: boolean;
-    onTrashToggle: () => void;
-    trashCount: number;
 }
 
 HomeHeader.Filters = function HomeHeaderFilters({
@@ -209,9 +189,6 @@ HomeHeader.Filters = function HomeHeaderFilters({
     onManageCategories,
     sort,
     onSortChange,
-    isTrashView,
-    onTrashToggle,
-    trashCount,
 }: FiltersProps) {
     const [isCatOpen, setIsCatOpen] = useState(false);
     const [isSortOpen, setIsSortOpen] = useState(false);
@@ -352,81 +329,51 @@ HomeHeader.Filters = function HomeHeaderFilters({
 
             <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
                 {/* Sort Dropdown */}
-                {!isTrashView && (
-                    <div className="relative" ref={sortMenuRef}>
-                        <button
-                            type="button"
-                            onClick={() => setIsSortOpen((prev) => !prev)}
-                            title="Sort notes"
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-surface-container rounded-3xl border border-outline-variant/20 shadow-sm text-sm font-semibold text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
-                        >
-                            <ArrowUpDown className="w-4 h-4 text-on-surface-variant" />
-                            <span>{selectedSort.label}</span>
-                        </button>
-                        {isSortOpen && (
-                            <div className="absolute left-0 md:left-auto md:right-0 top-full mt-2 z-50 w-40 rounded-2xl bg-surface-container border border-outline-variant/30 shadow-lg py-1.5 animate-in fade-in zoom-in-95 duration-150">
-                                {sortOptions.map((opt) => (
-                                    <button
-                                        key={opt.value}
-                                        type="button"
-                                        onClick={() => {
-                                            onSortChange(opt.value);
-                                            setIsSortOpen(false);
-                                        }}
-                                        className={cn(
-                                            "flex w-full items-center justify-between px-4 py-2 text-sm text-left cursor-pointer",
-                                            opt.value === sort
-                                                ? "bg-primary-container text-on-primary-container font-semibold"
-                                                : "text-on-surface hover:bg-on-surface/5"
-                                        )}
-                                    >
-                                        <span>{opt.label}</span>
-                                        {opt.value === sort && <Check className="w-4 h-4" />}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* Trash Toggle */}
-                <button
-                    type="button"
-                    onClick={onTrashToggle}
-                    title={isTrashView ? "Back to Notes" : "Open Trash"}
-                    className={cn(
-                        "inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-3xl border border-outline-variant/20 shadow-sm text-sm font-semibold transition-colors cursor-pointer",
-                        isTrashView
-                            ? "bg-error-container text-on-error-container"
-                            : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+                <div className="relative" ref={sortMenuRef}>
+                    <button
+                        type="button"
+                        onClick={() => setIsSortOpen((prev) => !prev)}
+                        title="Sort notes"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-surface-container rounded-3xl border border-outline-variant/20 shadow-sm text-sm font-semibold text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
+                    >
+                        <ArrowUpDown className="w-4 h-4 text-on-surface-variant" />
+                        <span>{selectedSort.label}</span>
+                    </button>
+                    {isSortOpen && (
+                        <div className="absolute left-0 md:left-auto md:right-0 top-full mt-2 z-50 w-40 rounded-2xl bg-surface-container border border-outline-variant/30 shadow-lg py-1.5 animate-in fade-in zoom-in-95 duration-150">
+                            {sortOptions.map((opt) => (
+                                <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                        onSortChange(opt.value);
+                                        setIsSortOpen(false);
+                                    }}
+                                    className={cn(
+                                        "flex w-full items-center justify-between px-4 py-2 text-sm text-left cursor-pointer",
+                                        opt.value === sort
+                                            ? "bg-primary-container text-on-primary-container font-semibold"
+                                            : "text-on-surface hover:bg-on-surface/5"
+                                    )}
+                                >
+                                    <span>{opt.label}</span>
+                                    {opt.value === sort && <Check className="w-4 h-4" />}
+                                </button>
+                            ))}
+                        </div>
                     )}
-                >
-                    <Trash2 className="w-4 h-4" />
-                    <span>Trash</span>
-                    {trashCount > 0 && (
-                        <span className={cn(
-                            "text-[11px] font-bold px-1.5 py-0.2 rounded-full",
-                            isTrashView
-                                ? "bg-error text-on-error"
-                                : "bg-surface-container-high text-on-surface-variant"
-                        )}>
-                            {trashCount}
-                        </span>
-                    )}
-                </button>
+                </div>
 
-                {!isTrashView && (
-                    <SegmentedButton
-                        value={privacy}
-                        onChange={onPrivacyChange}
-                        className="w-full sm:w-auto"
-                        options={[
-                            { label: "All", value: "all", icon: <LayoutGrid className="w-4 h-4" /> },
-                            { label: "Private", value: "private", icon: <Lock className="w-4 h-4" /> },
-                            { label: "Public", value: "public", icon: <Globe className="w-4 h-4" /> },
-                        ]}
-                    />
-                )}
+                <SegmentedButton
+                    value={privacy}
+                    onChange={onPrivacyChange}
+                    className="w-full sm:w-auto"
+                    options={[
+                        { label: "All", value: "all", icon: <LayoutGrid className="w-4 h-4" /> },
+                        { label: "Private", value: "private", icon: <Lock className="w-4 h-4" /> },
+                        { label: "Public", value: "public", icon: <Globe className="w-4 h-4" /> },
+                    ]}
+                />
             </div>
         </div>
     );

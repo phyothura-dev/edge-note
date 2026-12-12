@@ -10,11 +10,17 @@ import {
 import type { Route } from "./+types/root";
 import "./app.css";
 import { config, XSSPlugin } from "md-editor-rt";
+import { githubAlertsPlugin } from "./lib/github-alerts";
 
 config({
   markdownItPlugins(plugins) {
     return [
       ...plugins,
+      {
+        type: 'github-alerts',
+        plugin: githubAlertsPlugin,
+        options: {}
+      },
       {
         type: 'xss',
         plugin: XSSPlugin,

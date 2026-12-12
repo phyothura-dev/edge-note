@@ -51,18 +51,20 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
                 />
             </article>
 
-            {/* Desktop Sticky Sidebar TOC */}
-            <aside className="hidden lg:block items-center w-72 shrink-0 sticky top-24 h-[calc(100vh-8rem)] overflow-y-auto custom-scrollbar">
-                <div className="text-xs font-bold text-primary uppercase tracking-widest mb-4 px-2">Table of Contents</div>
-                <div className="rounded-2xl p-4 w-full">
-                    <MdCatalog
-                        editorId="preview-only"
-                        scrollElement={scrollElement}
-                        scrollElementOffsetTop={80}
-                        theme={resolvedTheme}
-                    />
-                </div>
-            </aside>
+            {/* Desktop Sticky Sidebar TOC (only when note has headings) */}
+            {hasCatalog && (
+                <aside className="hidden lg:block items-center w-72 shrink-0 sticky top-24 h-[calc(100vh-8rem)] overflow-y-auto custom-scrollbar">
+                    <div className="text-xs font-bold text-primary uppercase tracking-widest mb-4 px-2">Table of Contents</div>
+                    <div className="rounded-2xl p-4 w-full">
+                        <MdCatalog
+                            editorId="preview-only"
+                            scrollElement={scrollElement}
+                            scrollElementOffsetTop={80}
+                            theme={resolvedTheme}
+                        />
+                    </div>
+                </aside>
+            )}
 
             {/* Mobile/Tablet Floating TOC Button */}
             {hasCatalog && (

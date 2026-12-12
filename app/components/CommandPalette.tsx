@@ -1,4 +1,4 @@
-import { FileText, Globe, Home, Lock, Moon, Pen, Pin, Search, Sun, Trash2 } from "lucide-react";
+import { FileText, Globe, Home, Lock, Moon, Pen, Pin, Search, Sun } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { getOfflineNotesList } from "../lib/offline-db";
@@ -127,13 +127,6 @@ export function CommandPalette() {
                     hint: "Home",
                     icon: <Home className="w-4 h-4" />,
                     onSelect: () => navigate("/"),
-                },
-                {
-                    id: "open-trash",
-                    label: "Open Trash Bin",
-                    hint: "Trash",
-                    icon: <Trash2 className="w-4 h-4 text-error" />,
-                    onSelect: () => navigate("/?view=trash"),
                 }
             );
         }

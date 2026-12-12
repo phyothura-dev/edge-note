@@ -10,7 +10,6 @@ export interface Note {
     date: string;
     isPublic: boolean;
     isPinned?: boolean;
-    deletedAt?: string | null;
     categoryId?: number | null;
     categoryName?: string | null;
     categoryColor?: string | null;
@@ -210,14 +209,14 @@ export const NoteCard = React.memo(function NoteCard({
             </div>
 
             <p className={cn(
-                "text-sm leading-relaxed grow font-normal",
+                "text-sm leading-snug overflow-hidden font-normal",
                 note.categoryName ? "line-clamp-3" : "line-clamp-4",
                 selected ? "text-on-secondary-container/80" : "text-on-surface-variant"
             )}>
                 {note.excerpt || "No additional text"}
             </p>
 
-            <div className="mt-auto flex items-center justify-between pt-4 gap-2">
+            <div className="mt-auto flex items-center justify-between pt-3 gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                     <span suppressHydrationWarning className={cn("text-xs font-medium px-2.5 py-1 rounded-lg tracking-wide shrink-0", selected ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface-variant")}>
                         {formattedDate}

@@ -26,10 +26,8 @@ export const notes = sqliteTable("notes", {
     updatedAt: integer("updated_at", { mode: "timestamp" }).default(
         sql`(strftime('%s', 'now'))`
     ),
-    deletedAt: integer("deleted_at", { mode: "timestamp" }),
 }, (table) => [
     index("created_at_idx").on(table.createdAt),
     index("updated_at_idx").on(table.updatedAt),
     index("category_id_idx").on(table.categoryId),
-    index("deleted_at_idx").on(table.deletedAt),
 ]);

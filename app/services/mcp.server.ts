@@ -85,10 +85,6 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                     .enum(["created", "updated", "title"])
                     .optional()
                     .describe("Sort order: 'created', 'updated', or 'title'. Pinned notes always appear first."),
-                trashed: z
-                    .boolean()
-                    .optional()
-                    .describe("If true, list only soft-deleted notes in Trash (default false)."),
                 limit: z
                     .number()
                     .int()
@@ -108,13 +104,12 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                 idempotentHint: true,
             },
         },
-        async ({ q, privacy, category, sort, trashed, limit, offset }) => {
+        async ({ q, privacy, category, sort, limit, offset }) => {
             const result = await getNotesList(db, {
                 q: q ?? null,
                 privacy: privacy ?? "all",
                 category: category ?? "all",
                 sort: sort ?? "created",
-                trashed: !!trashed,
                 offset: offset ?? 0,
                 limit: limit ?? 20,
             });
@@ -155,7 +150,6 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                     categoryColor: categories.color,
                     createdAt: notes.createdAt,
                     updatedAt: notes.updatedAt,
-                    deletedAt: notes.deletedAt,
                 })
                 .from(notes)
                 .leftJoin(categories, eq(notes.categoryId, categories.id))
@@ -173,7 +167,6 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                 isPinned: !!note.isPinned,
                 createdAt: note.createdAt ? new Date(note.createdAt).toISOString() : null,
                 updatedAt: note.updatedAt ? new Date(note.updatedAt).toISOString() : null,
-                deletedAt: note.deletedAt ? new Date(note.deletedAt).toISOString() : null,
             });
         }
     );
@@ -362,69 +355,17 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
         "delete_note",
         {
             title: "Delete Note",
-            description: "Move a note to Trash (soft delete by default) or permanently delete it by numeric ID.",
+            description: "Permanently delete a note by its numeric ID.",
             inputSchema: {
                 id: z.number().int().positive().describe("Numeric ID of the note to delete."),
-                permanent: z
-                    .boolean()
-                    .optional()
-                    .describe("If true, permanently delete instead of moving to Trash (default false)."),
             },
             annotations: {
                 destructiveHint: true,
             },
         },
-        async ({ id, permanent = false }) => {
-            const existingResult = await db
-                .select({ id: notes.id, title: notes.title, deletedAt: notes.deletedAt })
-                .from(notes)
-                .where(eq(notes.id, id))
-                .limit(1);
-            const existing = existingResult[0];
-
-            if (!existing) {
-                return textResult(`Note ID ${id} not found.`, true);
-            }
-
-            if (permanent) {
-                await db.delete(notes).where(eq(notes.id, id));
-                return textResult({
-                    success: true,
-                    permanentlyDeleted: true,
-                    deletedId: id,
-                    title: existing.title || "Untitled",
-                });
-            }
-
-            await db
-                .update(notes)
-                .set({ deletedAt: new Date(), isPinned: false })
-                .where(eq(notes.id, id));
-
-            return textResult({
-                success: true,
-                movedToTrash: true,
-                deletedId: id,
-                title: existing.title || "Untitled",
-            });
-        }
-    );
-
-    server.registerTool(
-        "restore_note",
-        {
-            title: "Restore Note",
-            description: "Restore a soft-deleted note from Trash by its numeric ID.",
-            inputSchema: {
-                id: z.number().int().positive().describe("Numeric ID of the trashed note to restore."),
-            },
-            annotations: {
-                idempotentHint: true,
-            },
-        },
         async ({ id }) => {
             const existingResult = await db
-                .select({ id: notes.id, title: notes.title, deletedAt: notes.deletedAt })
+                .select({ id: notes.id, title: notes.title })
                 .from(notes)
                 .where(eq(notes.id, id))
                 .limit(1);
@@ -434,14 +375,11 @@ export function createEdgeNoteMcpServer(env: Env): McpServer {
                 return textResult(`Note ID ${id} not found.`, true);
             }
 
-            await db
-                .update(notes)
-                .set({ deletedAt: null })
-                .where(eq(notes.id, id));
+            await db.delete(notes).where(eq(notes.id, id));
 
             return textResult({
                 success: true,
-                restoredId: id,
+                deletedId: id,
                 title: existing.title || "Untitled",
             });
         }

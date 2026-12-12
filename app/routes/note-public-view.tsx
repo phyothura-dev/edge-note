@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NotePublicViewer } from "../components/NotePublicViewer";
 import { ThemeToggle } from "../components/theme-toggle";
 import { WidthToggle } from "../components/WidthToggle";
@@ -33,8 +33,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     const result = await db.select().from(notes).where(
         and(
             eq(notes.slug, slug),
-            eq(notes.isPublic, true),
-            isNull(notes.deletedAt)
+            eq(notes.isPublic, true)
         )
     ).limit(1);
 

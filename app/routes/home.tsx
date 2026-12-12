@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { Plus, Trash2 } from "lucide-react";
-import { getNotesList, getTrashCount, purgeExpiredTrash } from "../services/notes.server";
+import { getNotesList } from "../services/notes.server";
 import { useEffect, useRef, useState } from "react";
 import { redirect, useActionData, useFetcher, useSearchParams, useSubmit } from "react-router";
 import { HomeHeader } from "../components/HomeHeader";
@@ -46,22 +46,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const privacy = url.searchParams.get("privacy") || "all";
   const category = url.searchParams.get("category") || "all";
   const sort = url.searchParams.get("sort") || "created";
-  const isTrashView = url.searchParams.get("view") === "trash";
   const rawPage = parseInt(url.searchParams.get("page") || "1", 10);
   const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
   const limit = 20;
   const offset = (page - 1) * limit;
 
-  if (isTrashView) {
-    await purgeExpiredTrash(db);
-  } else {
-    context.cloudflare.ctx.waitUntil(purgeExpiredTrash(db));
-  }
-
-  const [notesResult, categoriesList, trashCount] = await Promise.all([
-    getNotesList(db, { q, privacy, category, sort, trashed: isTrashView, offset, limit }),
+  const [notesResult, categoriesList] = await Promise.all([
+    getNotesList(db, { q, privacy, category, sort, offset, limit }),
     getCategoriesList(db),
-    getTrashCount(db),
   ]);
   const totalPages = Math.max(1, Math.ceil(notesResult.totalNotes / limit));
 
@@ -75,12 +67,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     notes: notesResult.notes,
     totalNotes: notesResult.totalNotes,
     categories: categoriesList,
-    trashCount,
     q: q || "",
     privacy,
     category,
     sort,
-    isTrashView,
     page,
     totalPages,
     pageSize: limit,
@@ -96,7 +86,6 @@ export async function clientLoader({
   const privacy = url.searchParams.get("privacy") || "all";
   const category = url.searchParams.get("category") || "all";
   const sort = url.searchParams.get("sort") || "created";
-  const isTrashView = url.searchParams.get("view") === "trash";
   const rawPage = parseInt(url.searchParams.get("page") || "1", 10);
   const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
 
@@ -105,20 +94,16 @@ export async function clientLoader({
     return {
       ...offline,
       categories: getCachedCategoriesList(),
-      trashCount: 0,
       q: q || "",
       privacy,
       category,
       sort,
-      isTrashView: false,
     };
   }
 
   try {
     const data = await serverLoader();
-    if (!data.isTrashView) {
-      await cacheNotesList(data.notes);
-    }
+    await cacheNotesList(data.notes);
     cacheCategoriesList(data.categories);
     return data;
   } catch (err) {
@@ -127,12 +112,10 @@ export async function clientLoader({
     return {
       ...offline,
       categories: getCachedCategoriesList(),
-      trashCount: 0,
       q: q || "",
       privacy,
       category,
       sort,
-      isTrashView: false,
     };
   }
 }
@@ -144,32 +127,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   const db = getDB(context.cloudflare.env);
 
   if (intent === "delete_batch") {
-    const ids = formData.getAll("id");
-    const numberIds = ids.map(id => parseInt(id as string, 10)).filter(id => !isNaN(id));
-
-    if (numberIds.length > 0) {
-      await db
-        .update(notes)
-        .set({ deletedAt: new Date(), isPinned: false })
-        .where(sql`id IN (SELECT value FROM json_each(${JSON.stringify(numberIds)}))`);
-    }
-    return { success: true, trashedCount: numberIds.length };
-  }
-
-  if (intent === "restore_batch") {
-    const ids = formData.getAll("id");
-    const numberIds = ids.map(id => parseInt(id as string, 10)).filter(id => !isNaN(id));
-
-    if (numberIds.length > 0) {
-      await db
-        .update(notes)
-        .set({ deletedAt: null })
-        .where(sql`id IN (SELECT value FROM json_each(${JSON.stringify(numberIds)}))`);
-    }
-    return { success: true, restoredCount: numberIds.length };
-  }
-
-  if (intent === "delete_permanent_batch") {
     const ids = formData.getAll("id");
     const numberIds = ids.map(id => parseInt(id as string, 10)).filter(id => !isNaN(id));
 
@@ -278,11 +235,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const notesList: Note[] = loaderData.notes;
 
   useEffect(() => {
-    if (!loaderData.isTrashView) {
-      void cacheNotesList(loaderData.notes);
-    }
+    void cacheNotesList(loaderData.notes);
     cacheCategoriesList(loaderData.categories);
-  }, [loaderData.notes, loaderData.categories, loaderData.isTrashView]);
+  }, [loaderData.notes, loaderData.categories]);
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data) {
@@ -352,18 +307,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     submit(params, { replace: true });
   }, [sort, submit, loaderData.sort]);
 
-  const handleTrashToggle = () => {
-    const params = new URLSearchParams(window.location.search);
-    if (loaderData.isTrashView) {
-      params.delete("view");
-    } else {
-      params.set("view", "trash");
-    }
-    params.delete("page");
-    clearSelection();
-    submit(params, { replace: true });
-  };
-
   const handlePageChange = (nextPage: number) => {
     const params = new URLSearchParams(window.location.search);
     if (nextPage <= 1) params.delete("page");
@@ -392,12 +335,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     if (fetcher.data.error) {
       showSnackbar(fetcher.data.error);
     } else if (fetcher.data.success) {
-      if (fetcher.data.trashedCount !== undefined) {
-        showSnackbar("Moved notes to Trash");
-      } else if (fetcher.data.restoredCount !== undefined) {
-        showSnackbar("Notes restored from Trash");
-      } else if (fetcher.data.deletedCount !== undefined) {
-        showSnackbar("Notes deleted permanently");
+      if (fetcher.data.deletedCount !== undefined) {
+        showSnackbar("Notes deleted successfully");
       } else if (fetcher.data.importedCount !== undefined) {
         const count = fetcher.data.importedCount;
         showSnackbar(`Imported ${count} note${count === 1 ? "" : "s"} successfully`);
@@ -431,12 +370,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   };
 
   useEffect(() => {
-    if (searchParams.has("deleted") || searchParams.has("trashed")) {
-      showSnackbar(searchParams.has("trashed") ? "Moved note to Trash" : "Note deleted permanently");
+    if (searchParams.has("deleted")) {
+      showSnackbar("Note deleted successfully");
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
         next.delete("deleted");
-        next.delete("trashed");
         return next;
       }, { replace: true });
     }
@@ -510,27 +448,16 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     }
   };
 
-  const handleRestoreSelected = () => {
-    const formData = new FormData();
-    formData.append("intent", "restore_batch");
-    selectedIds.forEach(id => formData.append("id", id));
-    fetcher.submit(formData, { method: "post" });
-    clearSelection();
-  };
-
   const handleDelete = () => {
-    const isTrash = loaderData.isTrashView;
     showModal({
-      title: isTrash ? `Delete ${selectedIds.size} notes forever?` : `Move ${selectedIds.size} notes to Trash?`,
-      description: isTrash
-        ? `Are you sure you want to permanently delete these ${selectedIds.size} notes? This action cannot be undone.`
-        : `These ${selectedIds.size} notes will be moved to Trash and can be restored later.`,
-      confirmText: isTrash ? "Delete Forever" : "Move to Trash",
+      title: `Delete ${selectedIds.size} notes?`,
+      description: `Are you sure you want to delete these ${selectedIds.size} notes? This action cannot be undone.`,
+      confirmText: "Delete",
       isDestructive: true,
       icon: <Trash2 className="w-6 h-6" />,
       onConfirm: () => {
         const formData = new FormData();
-        formData.append("intent", isTrash ? "delete_permanent_batch" : "delete_batch");
+        formData.append("intent", "delete_batch");
         selectedIds.forEach(id => formData.append("id", id));
         fetcher.submit(formData, { method: "post" });
         clearSelection();
@@ -556,10 +483,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           selectedCount={selectedIds.size}
           onClear={clearSelection}
           onSelectAll={selectAll}
-          onRestore={handleRestoreSelected}
           onExport={handleExportSelected}
           isExporting={isExporting}
-          isTrashView={loaderData.isTrashView}
           onDelete={handleDelete}
         />
       </div>
@@ -587,9 +512,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             onManageCategories={() => setIsCategoryModalOpen(true)}
             sort={sort}
             onSortChange={setSort}
-            isTrashView={loaderData.isTrashView}
-            onTrashToggle={handleTrashToggle}
-            trashCount={loaderData.trashCount}
           />
         </NoteList>
       </div>

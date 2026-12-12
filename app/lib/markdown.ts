@@ -10,15 +10,15 @@ export function formatMarkdownExcerpt(markdown: string, maxLength = 200): string
         .replace(/\r\n?/g, "\n")
         // Remove fenced code block markers (keep inner content)
         .replace(/^```[^\n]*$/gm, "")
-        // Remove Markdown table separator rows (e.g. | :--- | :---: |)
-        .replace(/^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/gm, "")
-        // Format table rows cleanly: "| a | b |" -> "a · b"
-        .replace(/^\s*\|(.+)\|\s*$/gm, (_, row: string) =>
-            row
+        // Remove Markdown table separator rows (e.g. | :--- | :---: |) without eating newlines
+        .replace(/^[ \t]*\|?(?:[ \t]*:?-{2,}:?[ \t]*\|)+[ \t]*:?-{2,}:?[ \t]*\|?[ \t]*$/gm, " ")
+        // Format table rows cleanly: "| a | b |" -> "a · b "
+        .replace(/^[ \t]*\|(.+)\|[ \t]*$/gm, (_, row: string) =>
+            `${row
                 .split("|")
                 .map((cell) => cell.trim())
                 .filter(Boolean)
-                .join(" · ")
+                .join(" · ")} `
         )
         // Remove horizontal rules
         .replace(/^\s*([-*_])(?:\s*\1){2,}\s*$/gm, "")

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNotNull, isNull, like, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, like, or, sql } from "drizzle-orm";
 import { categories, notes } from "../drizzle/schema";
 import { formatMarkdownExcerpt } from "../lib/markdown";
 import type { AppDB } from "./db.server";
@@ -16,26 +16,6 @@ function buildFtsQuery(raw: string): string {
   return tokens.map((t) => `"${t}"*`).join(" ");
 }
 
-export async function getTrashCount(db: AppDB): Promise<number> {
-  const res = await db
-    .select({ value: count() })
-    .from(notes)
-    .where(isNotNull(notes.deletedAt));
-  return res[0]?.value || 0;
-}
-
-const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-
-/**
- * Permanently deletes notes that have been in Trash for more than 30 days.
- */
-export async function purgeExpiredTrash(db: AppDB): Promise<void> {
-  const cutoff = new Date(Date.now() - TRASH_RETENTION_MS);
-  await db
-    .delete(notes)
-    .where(and(isNotNull(notes.deletedAt), lt(notes.deletedAt, cutoff)));
-}
-
 export async function getNotesList(
   db: AppDB,
   {
@@ -43,7 +23,6 @@ export async function getNotesList(
     privacy,
     category,
     sort = "created",
-    trashed = false,
     offset = 0,
     limit = 20,
   }: {
@@ -51,7 +30,6 @@ export async function getNotesList(
     privacy?: string | null;
     category?: string | null;
     sort?: string | null;
-    trashed?: boolean;
     offset?: number;
     limit?: number;
   }
@@ -62,7 +40,6 @@ export async function getNotesList(
       title: notes.title,
       createdAt: notes.createdAt,
       updatedAt: notes.updatedAt,
-      deletedAt: notes.deletedAt,
       slug: notes.slug,
       isPublic: notes.isPublic,
       isPinned: notes.isPinned,
@@ -77,9 +54,7 @@ export async function getNotesList(
 
   let countQuery = db.select({ value: count() }).from(notes).$dynamic();
 
-  const conditions = [
-    trashed ? isNotNull(notes.deletedAt) : isNull(notes.deletedAt),
-  ];
+  const conditions = [];
 
   if (q) {
     const ftsQuery = buildFtsQuery(q);
@@ -113,21 +88,21 @@ export async function getNotesList(
     }
   }
 
-  const combined =
-    conditions.length > 1 ? and(...conditions) : conditions[0];
-  query = query.where(combined!);
-  countQuery = countQuery.where(combined!);
+  if (conditions.length > 0) {
+    const combined =
+      conditions.length > 1 ? and(...conditions) : conditions[0];
+    query = query.where(combined!);
+    countQuery = countQuery.where(combined!);
+  }
 
-  const orderByClauses = trashed
-    ? [desc(notes.deletedAt)]
-    : [
-        desc(notes.isPinned),
-        sort === "updated"
-          ? desc(notes.updatedAt)
-          : sort === "title"
-            ? asc(sql`LOWER(COALESCE(${notes.title}, 'Untitled'))`)
-            : desc(notes.createdAt),
-      ];
+  const orderByClauses = [
+    desc(notes.isPinned),
+    sort === "updated"
+      ? desc(notes.updatedAt)
+      : sort === "title"
+        ? asc(sql`LOWER(COALESCE(${notes.title}, 'Untitled'))`)
+        : desc(notes.createdAt),
+  ];
 
   const [resultNotes, totalCountResult] = await Promise.all([
     query.orderBy(...orderByClauses).limit(limit).offset(offset),
@@ -147,7 +122,6 @@ export async function getNotesList(
     updatedAt: n.updatedAt
       ? new Date(n.updatedAt).toISOString()
       : new Date().toISOString(),
-    deletedAt: n.deletedAt ? new Date(n.deletedAt).toISOString() : null,
     slug: n.slug,
     isPublic: !!n.isPublic,
     isPinned: !!n.isPinned,
