@@ -45,14 +45,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const q = url.searchParams.get("q");
   const privacy = url.searchParams.get("privacy") || "all";
   const category = url.searchParams.get("category") || "all";
-  const sort = url.searchParams.get("sort") || "created";
   const rawPage = parseInt(url.searchParams.get("page") || "1", 10);
   const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
   const limit = 20;
   const offset = (page - 1) * limit;
 
   const [notesResult, categoriesList] = await Promise.all([
-    getNotesList(db, { q, privacy, category, sort, offset, limit }),
+    getNotesList(db, { q, privacy, category, offset, limit }),
     getCategoriesList(db),
   ]);
   const totalPages = Math.max(1, Math.ceil(notesResult.totalNotes / limit));
@@ -70,7 +69,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     q: q || "",
     privacy,
     category,
-    sort,
     page,
     totalPages,
     pageSize: limit,
@@ -85,19 +83,17 @@ export async function clientLoader({
   const q = url.searchParams.get("q");
   const privacy = url.searchParams.get("privacy") || "all";
   const category = url.searchParams.get("category") || "all";
-  const sort = url.searchParams.get("sort") || "created";
   const rawPage = parseInt(url.searchParams.get("page") || "1", 10);
   const page = isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
 
   if (typeof navigator !== "undefined" && !navigator.onLine) {
-    const offline = await getOfflineNotesList({ q, privacy, category, sort, page, limit: 20 });
+    const offline = await getOfflineNotesList({ q, privacy, category, page, limit: 20 });
     return {
       ...offline,
       categories: getCachedCategoriesList(),
       q: q || "",
       privacy,
       category,
-      sort,
     };
   }
 
@@ -108,14 +104,13 @@ export async function clientLoader({
     return data;
   } catch (err) {
     if (!isOfflineFallbackError(err)) throw err;
-    const offline = await getOfflineNotesList({ q, privacy, category, sort, page, limit: 20 });
+    const offline = await getOfflineNotesList({ q, privacy, category, page, limit: 20 });
     return {
       ...offline,
       categories: getCachedCategoriesList(),
       q: q || "",
       privacy,
       category,
-      sort,
     };
   }
 }
@@ -256,17 +251,12 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const [q, setQ] = useState(loaderData.q || "");
   const [privacy, setPrivacy] = useState(loaderData.privacy);
   const [category, setCategory] = useState(loaderData.category || "all");
-  const [sort, setSort] = useState(loaderData.sort || "created");
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     setCategory(loaderData.category || "all");
   }, [loaderData.category]);
-
-  useEffect(() => {
-    setSort(loaderData.sort || "created");
-  }, [loaderData.sort]);
 
   useEffect(() => {
     if (q === loaderData.q) return;
@@ -297,15 +287,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     params.delete("page");
     submit(params, { replace: true });
   }, [category, submit, loaderData.category]);
-
-  useEffect(() => {
-    if (sort === loaderData.sort) return;
-    const params = new URLSearchParams(window.location.search);
-    if (sort && sort !== "created") params.set("sort", sort);
-    else params.delete("sort");
-    params.delete("page");
-    submit(params, { replace: true });
-  }, [sort, submit, loaderData.sort]);
 
   const handlePageChange = (nextPage: number) => {
     const params = new URLSearchParams(window.location.search);
@@ -510,8 +491,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             category={category}
             onCategoryChange={setCategory}
             onManageCategories={() => setIsCategoryModalOpen(true)}
-            sort={sort}
-            onSortChange={setSort}
           />
         </NoteList>
       </div>
