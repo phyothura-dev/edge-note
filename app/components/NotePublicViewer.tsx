@@ -1,4 +1,4 @@
-import { List, X } from "lucide-react";
+import { List, PanelRightClose, X } from "lucide-react";
 import { MdCatalog, MdPreview } from "md-editor-rt";
 import "md-editor-rt/lib/preview.css";
 import { useEffect, useState } from "react";
@@ -13,12 +13,38 @@ interface NotePublicViewerProps {
     content: string;
 }
 
+const TOC_STORAGE_KEY = "edge-note-toc-visible";
+
 export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
     const resolvedTheme = useResolvedTheme();
     const { maxWidthClass } = useContentWidth("standard");
     const [isTocOpen, setIsTocOpen] = useState(false);
+    const [isDesktopTocVisible, setIsDesktopTocVisible] = useState(true);
     const [hasCatalog, setHasCatalog] = useState(false);
     const scrollElement = typeof document !== 'undefined' ? document.documentElement : 'html';
+
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        try {
+            const stored = localStorage.getItem(TOC_STORAGE_KEY);
+            if (stored === "false") {
+                setIsDesktopTocVisible(false);
+            }
+        } catch {
+            // Ignore storage access errors
+        }
+    }, []);
+
+    const toggleDesktopToc = (visible: boolean) => {
+        setIsDesktopTocVisible(visible);
+        if (typeof window !== "undefined") {
+            try {
+                localStorage.setItem(TOC_STORAGE_KEY, String(visible));
+            } catch {
+                // Ignore storage access errors
+            }
+        }
+    };
 
     useEffect(() => {
         if (!isTocOpen) return;
@@ -51,10 +77,21 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
                 />
             </article>
 
-            {/* Desktop Sticky Sidebar TOC (only when note has headings) */}
-            {hasCatalog && (
+            {/* Desktop Sticky Sidebar TOC (only when note has headings & visible) */}
+            {hasCatalog && isDesktopTocVisible && (
                 <aside className="hidden lg:block items-center w-72 shrink-0 sticky top-24 h-[calc(100vh-8rem)] overflow-y-auto custom-scrollbar">
-                    <div className="text-xs font-bold text-primary uppercase tracking-widest mb-4 px-2">Table of Contents</div>
+                    <div className="flex items-center justify-between mb-4 px-2">
+                        <div className="text-xs font-bold text-primary uppercase tracking-widest">Table of Contents</div>
+                        <Button
+                            type="button"
+                            variant="icon"
+                            size="sm"
+                            onClick={() => toggleDesktopToc(false)}
+                            aria-label="Hide Table of Contents"
+                            title="Hide Table of Contents"
+                            icon={<PanelRightClose className="w-4 h-4" />}
+                        />
+                    </div>
                     <div className="rounded-2xl p-4 w-full">
                         <MdCatalog
                             editorId="preview-only"
@@ -64,6 +101,19 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
                         />
                     </div>
                 </aside>
+            )}
+
+            {/* Desktop Floating Show TOC Button when hidden */}
+            {hasCatalog && !isDesktopTocVisible && (
+                <button
+                    type="button"
+                    onClick={() => toggleDesktopToc(true)}
+                    aria-label="Show Table of Contents"
+                    title="Show Table of Contents"
+                    className="hidden lg:flex fixed bottom-6 right-6 z-40 h-12 w-12 rounded-2xl bg-surface-container-high text-on-surface border border-outline-variant/30 shadow-md hover:bg-surface-container items-center justify-center active:scale-95 transition-all cursor-pointer"
+                >
+                    <List className="w-5 h-5" />
+                </button>
             )}
 
             {/* Mobile/Tablet Floating TOC Button */}
