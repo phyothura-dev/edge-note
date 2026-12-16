@@ -110,7 +110,7 @@ export function NotePublicViewer({ title, content }: NotePublicViewerProps) {
                     onClick={() => toggleDesktopToc(true)}
                     aria-label="Show Table of Contents"
                     title="Show Table of Contents"
-                    className="hidden lg:flex fixed bottom-6 right-6 z-40 h-12 w-12 rounded-2xl bg-surface-container-high text-on-surface border border-outline-variant/30 shadow-md hover:bg-surface-container items-center justify-center active:scale-95 transition-all cursor-pointer"
+                    className="hidden lg:flex fixed bottom-6 right-6 z-40 h-12 w-12 rounded-2xl bg-primary-container text-on-primary-container shadow-lg items-center justify-center active:scale-95 transition-transform cursor-pointer"
                 >
                     <List className="w-5 h-5" />
                 </button>
