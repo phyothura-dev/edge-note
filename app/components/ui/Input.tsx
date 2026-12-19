@@ -11,10 +11,11 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
     label?: string;
     error?: string;
     icon?: React.ReactNode;
+    endAction?: React.ReactNode;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-    ({ className, type = "text", label, error, icon, ...props }, ref) => {
+    ({ className, type = "text", label, error, icon, endAction, ...props }, ref) => {
         return (
             <div className="relative group w-full">
                 <div className="relative flex items-center">
@@ -28,6 +29,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         className={cn(
                             "peer w-full h-14 rounded-xl border-none outline-none ring-1 ring-outline text-on-surface bg-transparent px-4 py-2.5 transition-all focus:ring-2 focus:ring-primary focus:bg-background placeholder:text-transparent",
                             icon ? "pl-11" : "",
+                            endAction ? "pr-11" : "",
                             error ? "ring-error focus:ring-error" : "",
                             className
                         )}
@@ -35,6 +37,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         ref={ref}
                         {...props}
                     />
+                    {endAction && (
+                        <div className="absolute right-2 flex items-center">
+                            {endAction}
+                        </div>
+                    )}
                     {/* Label floating effect */}
                     {label && (
                         <label

@@ -1,4 +1,4 @@
-import { Globe, KeyRound, Lock, Tag, X } from "lucide-react";
+import { Globe, KeyRound, Lock, RotateCcw, Tag, X } from "lucide-react";
 import type { CategoryItem } from "../services/categories.server";
 import { Input } from "./ui/Input";
 import { Select } from "./ui/Select";
@@ -62,10 +62,22 @@ export function NoteMetadataEditor({
         (sharePassword.trim().length > 0 || (hasExistingSharePassword && !removeSharePassword));
     const isSlugRequired = isPublic || isProtectedActive;
 
+    const sharePasswordLabel =
+        hasExistingSharePassword && removeSharePassword
+            ? "Password Removed"
+            : hasExistingSharePassword
+                ? "New Password (Set)"
+                : "Share Password";
+
     return (
-        <div className="shrink-0 pt-4 px-4 space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-4 md:gap-5">
-                <div className="md:col-span-2">
+        <div className="shrink-0 pt-4 px-4">
+            <input
+                type="hidden"
+                name="removeSharePassword"
+                value={removeSharePassword ? "true" : "false"}
+            />
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-4">
+                <div className={isPublic ? "md:col-span-4" : "md:col-span-3"}>
                     <Input
                         name="title"
                         label="Title"
@@ -75,7 +87,7 @@ export function NoteMetadataEditor({
                         error={errors?.title}
                     />
                 </div>
-                <div className="md:col-span-2">
+                <div className={isPublic ? "md:col-span-4" : "md:col-span-2"}>
                     <Select
                         name="categoryId"
                         label="Category"
@@ -94,7 +106,7 @@ export function NoteMetadataEditor({
                         options={categoryOptions}
                     />
                 </div>
-                <div className="md:col-span-1">
+                <div className="md:col-span-2">
                     <Select
                         name="isPublic"
                         label="Privacy"
@@ -107,7 +119,7 @@ export function NoteMetadataEditor({
                         ]}
                     />
                 </div>
-                <div className="md:col-span-1">
+                <div className="md:col-span-2">
                     <Input
                         name="slug"
                         label={isSlugRequired ? "Slug (Required)" : "Slug"}
@@ -118,28 +130,13 @@ export function NoteMetadataEditor({
                         required={isSlugRequired}
                     />
                 </div>
-            </div>
-
-            {!isPublic && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-2.5 rounded-2xl bg-surface-container/60 border border-outline-variant/20">
-                    <input
-                        type="hidden"
-                        name="removeSharePassword"
-                        value={removeSharePassword ? "true" : "false"}
-                    />
-                    <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant shrink-0">
-                        <KeyRound className="w-4 h-4 text-primary" />
-                        <span>Share Password</span>
-                        {hasExistingSharePassword && !removeSharePassword && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container text-[10px] font-bold">
-                                Active
-                            </span>
-                        )}
-                    </div>
-                    <div className="flex-1 max-w-sm">
-                        <input
+                {!isPublic && (
+                    <div className="md:col-span-3">
+                        <Input
                             type="password"
                             name="sharePassword"
+                            label={sharePasswordLabel}
+                            autoComplete="new-password"
                             value={sharePassword}
                             onChange={(e) => {
                                 onSharePasswordChange(e.target.value);
@@ -147,40 +144,41 @@ export function NoteMetadataEditor({
                                     onRemoveSharePasswordChange(false);
                                 }
                             }}
-                            autoComplete="new-password"
-                            placeholder={
-                                hasExistingSharePassword && !removeSharePassword
-                                    ? "Enter new password to change..."
-                                    : "Optional password to share this private note"
+                            error={errors?.sharePassword}
+                            icon={
+                                <KeyRound
+                                    className={
+                                        hasExistingSharePassword && !removeSharePassword
+                                            ? "w-4 h-4 text-primary"
+                                            : "w-4 h-4"
+                                    }
+                                />
                             }
-                            className="w-full h-9 rounded-xl bg-background px-3 text-sm text-on-surface ring-1 ring-outline-variant/60 focus:ring-2 focus:ring-primary outline-none placeholder:text-on-surface-variant/60"
+                            endAction={
+                                hasExistingSharePassword ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const next = !removeSharePassword;
+                                            onRemoveSharePasswordChange(next);
+                                            if (next) onSharePasswordChange("");
+                                        }}
+                                        title={removeSharePassword ? "Keep existing password" : "Remove share password"}
+                                        aria-label={removeSharePassword ? "Keep existing password" : "Remove share password"}
+                                        className="p-2 rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-error transition-colors cursor-pointer"
+                                    >
+                                        {removeSharePassword ? (
+                                            <RotateCcw className="w-4 h-4 text-primary" />
+                                        ) : (
+                                            <X className="w-4 h-4" />
+                                        )}
+                                    </button>
+                                ) : undefined
+                            }
                         />
-                        {errors?.sharePassword && (
-                            <p className="mt-1 text-xs text-error">{errors.sharePassword}</p>
-                        )}
                     </div>
-                    {hasExistingSharePassword && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                const next = !removeSharePassword;
-                                onRemoveSharePasswordChange(next);
-                                if (next) onSharePasswordChange("");
-                            }}
-                            className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-surface-container-high hover:bg-error-container hover:text-on-error-container text-on-surface-variant transition-colors cursor-pointer shrink-0"
-                        >
-                            {removeSharePassword ? (
-                                <span>Keep Password</span>
-                            ) : (
-                                <>
-                                    <X className="w-3.5 h-3.5" />
-                                    <span>Remove</span>
-                                </>
-                            )}
-                        </button>
-                    )}
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }
