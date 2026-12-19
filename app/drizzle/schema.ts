@@ -17,6 +17,7 @@ export const notes = sqliteTable("notes", {
     isPublic: integer("is_public", { mode: "boolean" }).default(false),
     isPinned: integer("is_pinned", { mode: "boolean" }).default(false),
     slug: text("slug").unique(),
+    sharePasswordHash: text("share_password_hash"),
     categoryId: integer("category_id").references(() => categories.id, {
         onDelete: "set null",
     }),

@@ -66,13 +66,15 @@ self.addEventListener("fetch", (event) => {
 
   if (!isSameOrigin && !isGoogleFont) return;
 
-  // Never intercept auth, API, or MCP endpoints with stale cache
+  // Never intercept auth, API, MCP, or shared note endpoints with stale cache
   if (
     isSameOrigin &&
     (url.pathname === "/login" ||
       url.pathname === "/logout" ||
       url.pathname === "/mcp" ||
-      url.pathname.startsWith("/api-"))
+      url.pathname.startsWith("/api-") ||
+      url.pathname.startsWith("/s/") ||
+      url.pathname.startsWith("/raw/s/"))
   ) {
     return;
   }

@@ -8,6 +8,7 @@ import { requireAuth } from "../services/session.server";
 import type { Route } from "./+types/new";
 import { redirect } from "react-router";
 import { cacheCategoriesList, getCachedCategoriesList, isOfflineFallbackError, saveOfflineCreate } from "~/lib/offline-db";
+import { hashSharePassword } from "~/lib/crypto.server";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
     await requireAuth(request, context.cloudflare.env);
@@ -38,6 +39,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     const slug = (formData.get("slug") as string | null)?.trim() || "";
     const content = formData.get("content") as string;
     const isPublic = formData.get("isPublic") === "true";
+    const sharePassword = ((formData.get("sharePassword") as string | null) || "").trim();
     const rawCategoryId = formData.get("categoryId") as string | null;
     const parsedCatId = rawCategoryId ? parseInt(rawCategoryId, 10) : NaN;
     const categoryId = !isNaN(parsedCatId) ? parsedCatId : null;
@@ -49,6 +51,14 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (isPublic && !slug) {
         return { errors: { slug: "Slug is required for public notes" } };
     }
+
+    if (!isPublic && sharePassword && !slug) {
+        return { errors: { slug: "Slug is required for password-protected share links" } };
+    }
+
+    const sharePasswordHash = !isPublic && sharePassword
+        ? await hashSharePassword(sharePassword)
+        : null;
 
     const db = getDB(context.cloudflare.env);
 
@@ -65,6 +75,7 @@ export async function action({ request, context }: Route.ActionArgs) {
             slug: slug || null,
             content,
             isPublic: isPublic,
+            sharePasswordHash,
             categoryId,
         }).returning({ id: notes.id });
 
@@ -91,10 +102,14 @@ export async function clientAction({
         const slug = (formData.get("slug") as string | null)?.trim() || "";
         const content = (formData.get("content") as string) || "";
         const isPublic = formData.get("isPublic") === "true";
+        const sharePassword = ((formData.get("sharePassword") as string | null) || "").trim();
         const rawCategoryId = formData.get("categoryId") as string | null;
         const parsedCatId = rawCategoryId ? parseInt(rawCategoryId, 10) : NaN;
         const categoryId = !isNaN(parsedCatId) ? parsedCatId : null;
 
+        if (!isPublic && sharePassword) {
+            return { errors: { sharePassword: "Share password can only be set while online." } };
+        }
         if (!content) {
             return { errors: { content: "Content is required" } };
         }

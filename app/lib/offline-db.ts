@@ -9,6 +9,7 @@ export interface OfflineNote {
     slug: string | null;
     isPublic: boolean;
     isPinned?: boolean;
+    hasSharePassword?: boolean;
     categoryId?: number | null;
     categoryName?: string | null;
     categoryColor?: string | null;
@@ -109,6 +110,7 @@ export async function cacheNotesList(
         slug?: string | null;
         isPublic: boolean;
         isPinned?: boolean;
+        hasSharePassword?: boolean;
         categoryId?: number | null;
         categoryName?: string | null;
         categoryColor?: string | null;
@@ -158,6 +160,7 @@ export async function cacheNotesList(
                                 slug: n.slug ?? existing?.slug ?? null,
                                 isPublic: !!n.isPublic,
                                 isPinned: n.isPinned ?? existing?.isPinned ?? false,
+                                hasSharePassword: n.hasSharePassword ?? existing?.hasSharePassword ?? false,
                                 categoryId: n.categoryId ?? null,
                                 categoryName: n.categoryName ?? null,
                                 categoryColor: n.categoryColor ?? null,
@@ -184,6 +187,7 @@ export async function cacheFullNote(note: {
     slug: string | null;
     isPublic: boolean | null;
     isPinned?: boolean | null;
+    hasSharePassword?: boolean | null;
     categoryId?: number | null;
     categoryName?: string | null;
     categoryColor?: string | null;
@@ -213,6 +217,7 @@ export async function cacheFullNote(note: {
             slug: note.slug ?? null,
             isPublic: !!note.isPublic,
             isPinned: !!note.isPinned,
+            hasSharePassword: !!note.hasSharePassword,
             categoryId: note.categoryId ?? null,
             categoryName: note.categoryName ?? null,
             categoryColor: note.categoryColor ?? null,

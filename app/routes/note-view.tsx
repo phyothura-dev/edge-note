@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { ArrowLeft, Copy, Download, ExternalLink, Globe, Lock, MoreVertical, Pen, Pin, Trash2, FileText } from "lucide-react";
+import { eq, sql } from "drizzle-orm";
+import { ArrowLeft, Copy, Download, ExternalLink, Globe, KeyRound, Lock, MoreVertical, Pen, Pin, Trash2, FileText } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { data, Link, redirect, useSubmit } from "react-router";
 import { NotePublicViewer } from "../components/NotePublicViewer";
@@ -48,6 +48,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
             content: notes.content,
             isPublic: notes.isPublic,
             isPinned: notes.isPinned,
+            hasSharePassword: sql<boolean>`${notes.sharePasswordHash} IS NOT NULL`,
             slug: notes.slug,
             categoryId: notes.categoryId,
             categoryName: categories.name,
@@ -83,6 +84,7 @@ export async function clientLoader({
                 content: cached.content,
                 isPublic: cached.isPublic,
                 isPinned: !!cached.isPinned,
+                hasSharePassword: !!cached.hasSharePassword,
                 slug: cached.slug,
                 categoryId: cached.categoryId ?? null,
                 categoryName: cached.categoryName ?? null,
@@ -226,19 +228,19 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                         <div className="hidden md:flex items-center gap-1.5 lg:gap-2">
                             {note.slug && (
                                 <ButtonGroup className="mr-1 lg:mr-2">
-                                    {note.isPublic && (
+                                    {(note.isPublic || note.hasSharePassword) && (
                                         <>
                                             <Button
                                                 variant="icon"
                                                 icon={<Copy className="w-4 h-4" />}
-                                                title="Copy shareable link"
+                                                title={note.isPublic ? "Copy shareable link" : "Copy protected share link"}
                                                 onClick={handleCopyLink}
                                                 className="px-3! lg:px-5!"
                                             />
                                             <Button
                                                 variant="icon"
                                                 icon={<ExternalLink className="w-4 h-4" />}
-                                                title="Open shareable link"
+                                                title={note.isPublic ? "Open shareable link" : "Open protected share link"}
                                                 onClick={handleOpenLink}
                                                 className="px-3! lg:px-5!"
                                             />
@@ -297,13 +299,13 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                                 </DropdownItem>
                                 {note.slug && (
                                     <>
-                                        {note.isPublic && (
+                                        {(note.isPublic || note.hasSharePassword) && (
                                             <>
                                                 <DropdownItem onClick={handleCopyLink}>
                                                     <Copy className="w-4 h-4 mr-2" /> Copy Link
                                                 </DropdownItem>
                                                 <DropdownItem onClick={handleOpenLink}>
-                                                    <ExternalLink className="w-4 h-4 mr-2" /> View Publicly
+                                                    <ExternalLink className="w-4 h-4 mr-2" /> {note.isPublic ? "View Publicly" : "Open Share Link"}
                                                 </DropdownItem>
                                             </>
                                         )}
@@ -345,6 +347,11 @@ export default function NoteView({ loaderData }: Route.ComponentProps) {
                         <>
                             <Globe className="w-3.5 h-3.5 text-primary" />
                             <span>Public</span>
+                        </>
+                    ) : note.hasSharePassword ? (
+                        <>
+                            <KeyRound className="w-3.5 h-3.5 text-primary" />
+                            <span>Protected</span>
                         </>
                     ) : (
                         <>

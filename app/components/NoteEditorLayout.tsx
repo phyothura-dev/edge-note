@@ -48,11 +48,13 @@ interface NoteEditorLayoutProps {
     initialContent?: string;
     initialIsPublic?: boolean;
     initialCategoryId?: string;
+    initialHasSharePassword?: boolean;
     categories?: CategoryItem[];
     errors?: {
         title?: string;
         slug?: string;
         content?: string;
+        sharePassword?: string;
         global?: string;
     };
 }
@@ -68,6 +70,7 @@ export function NoteEditorLayout({
     initialContent = "",
     initialIsPublic = false,
     initialCategoryId = "",
+    initialHasSharePassword = false,
     categories = [],
     errors,
 }: NoteEditorLayoutProps) {
@@ -76,6 +79,8 @@ export function NoteEditorLayout({
     const [content, setContent] = useState(initialContent);
     const [isPublic, setIsPublic] = useState(initialIsPublic);
     const [categoryId, setCategoryId] = useState(initialCategoryId);
+    const [sharePassword, setSharePassword] = useState("");
+    const [removeSharePassword, setRemoveSharePassword] = useState(false);
     const [isPreviewEnabled, setIsPreviewEnabled] = useState(true);
     const [isMounted, setIsMounted] = useState(false);
     const resolvedTheme = useResolvedTheme();
@@ -282,11 +287,16 @@ export function NoteEditorLayout({
                         slug={slug}
                         categoryId={categoryId}
                         categories={categories}
+                        sharePassword={sharePassword}
+                        hasExistingSharePassword={initialHasSharePassword}
+                        removeSharePassword={removeSharePassword}
                         errors={errors}
                         onTitleChange={setNoteTitle}
                         onSlugChange={setSlug}
                         onIsPublicChange={setIsPublic}
                         onCategoryChange={setCategoryId}
+                        onSharePasswordChange={setSharePassword}
+                        onRemoveSharePasswordChange={setRemoveSharePassword}
                     />
 
                     <div className="flex-1 min-h-0 overflow-hidden px-4 py-1.5 mb-2 flex flex-col">

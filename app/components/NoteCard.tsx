@@ -1,4 +1,4 @@
-import { CloudOff, Globe, Lock, Pin } from "lucide-react";
+import { CloudOff, Globe, KeyRound, Lock, Pin } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { formatDate } from "~/lib/date";
 import { cn } from "../lib/utils";
@@ -10,6 +10,7 @@ export interface Note {
     date: string;
     isPublic: boolean;
     isPinned?: boolean;
+    hasSharePassword?: boolean;
     categoryId?: number | null;
     categoryName?: string | null;
     categoryColor?: string | null;
@@ -241,6 +242,10 @@ export const NoteCard = React.memo(function NoteCard({
                     {note.isPublic ? (
                         <>
                             <Globe className="w-3 h-3" />
+                        </>
+                    ) : note.hasSharePassword ? (
+                        <>
+                            <KeyRound className="w-3 h-3 text-primary" />
                         </>
                     ) : (
                         <>

@@ -10,6 +10,7 @@ import { requireAuth } from "../services/session.server";
 import type { Route } from "./+types/note-edit";
 import { APP_CONFIG } from "~/config";
 import { cacheCategoriesList, cacheFullNote, getCachedCategoriesList, getOfflineNote, isOfflineFallbackError, saveOfflineUpdate } from "~/lib/offline-db";
+import { hashSharePassword } from "~/lib/crypto.server";
 
 export function meta({ data }: Route.MetaArgs) {
     if (!data || !data.note) {
@@ -40,7 +41,20 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         throw new Response("Not Found", { status: 404 });
     }
 
-    return { note, categories };
+    return {
+        note: {
+            id: note.id,
+            title: note.title,
+            content: note.content,
+            isPublic: note.isPublic,
+            slug: note.slug,
+            categoryId: note.categoryId,
+            createdAt: note.createdAt,
+            updatedAt: note.updatedAt,
+            hasSharePassword: !!note.sharePasswordHash,
+        },
+        categories,
+    };
 }
 
 export async function clientLoader({
@@ -62,6 +76,7 @@ export async function clientLoader({
                 categoryId: cached.categoryId ?? null,
                 createdAt: cached.createdAt ? new Date(cached.createdAt) : null,
                 updatedAt: cached.updatedAt ? new Date(cached.updatedAt) : null,
+                hasSharePassword: false,
             },
             categories: getCachedCategoriesList(),
         };
@@ -96,6 +111,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const slug = (formData.get("slug") as string | null)?.trim() || "";
     const content = formData.get("content") as string;
     const isPublic = formData.get("isPublic") === "true";
+    const sharePassword = ((formData.get("sharePassword") as string | null) || "").trim();
+    const removeSharePassword = formData.get("removeSharePassword") === "true";
     const rawCategoryId = formData.get("categoryId") as string | null;
     const parsedCatId = rawCategoryId ? parseInt(rawCategoryId, 10) : NaN;
     const categoryId = !isNaN(parsedCatId) ? parsedCatId : null;
@@ -104,11 +121,31 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         return { errors: { content: "Content is required" } };
     }
 
+    const db = getDB(context.cloudflare.env);
+
+    const currentRows = await db
+        .select({ sharePasswordHash: notes.sharePasswordHash })
+        .from(notes)
+        .where(eq(notes.id, noteId))
+        .limit(1);
+    const existingPasswordHash = currentRows[0]?.sharePasswordHash ?? null;
+
+    let nextSharePasswordHash: string | null = existingPasswordHash;
+    if (isPublic) {
+        nextSharePasswordHash = null;
+    } else if (sharePassword) {
+        nextSharePasswordHash = await hashSharePassword(sharePassword);
+    } else if (removeSharePassword) {
+        nextSharePasswordHash = null;
+    }
+
     if (isPublic && !slug) {
         return { errors: { slug: "Slug is required for public notes" } };
     }
 
-    const db = getDB(context.cloudflare.env);
+    if (!isPublic && nextSharePasswordHash && !slug) {
+        return { errors: { slug: "Slug is required for password-protected share links" } };
+    }
 
     if (slug) {
         const existing = await db.select().from(notes)
@@ -127,6 +164,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
                 slug: slug || null,
                 content,
                 isPublic,
+                sharePasswordHash: nextSharePasswordHash,
                 categoryId,
                 updatedAt: new Date()
             })
@@ -154,10 +192,15 @@ export async function clientAction({
         const slug = (formData.get("slug") as string | null)?.trim() || "";
         const content = (formData.get("content") as string) || "";
         const isPublic = formData.get("isPublic") === "true";
+        const sharePassword = ((formData.get("sharePassword") as string | null) || "").trim();
+        const removeSharePassword = formData.get("removeSharePassword") === "true";
         const rawCategoryId = formData.get("categoryId") as string | null;
         const parsedCatId = rawCategoryId ? parseInt(rawCategoryId, 10) : NaN;
         const categoryId = !isNaN(parsedCatId) ? parsedCatId : null;
 
+        if (!isPublic && (sharePassword || removeSharePassword)) {
+            return { errors: { sharePassword: "Share password can only be changed while online." } };
+        }
         if (!content) {
             return { errors: { content: "Content is required" } };
         }
@@ -209,6 +252,7 @@ export default function EditNote({ loaderData }: Route.ComponentProps) {
             initialContent={note.content}
             initialIsPublic={!!note.isPublic}
             initialCategoryId={note.categoryId ? note.categoryId.toString() : ""}
+            initialHasSharePassword={!!note.hasSharePassword}
             categories={categories}
             errors={actionData?.errors}
         />
